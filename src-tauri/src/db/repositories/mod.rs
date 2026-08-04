@@ -1,0 +1,13 @@
+pub mod audit;
+pub mod cash_movements;
+pub mod categories;
+pub mod inventory;
+pub mod outbox;
+pub mod products;
+pub mod roles;
+pub mod sales;
+pub mod shifts;
+pub mod stores;
+pub mod tax_rates;
+pub mod terminals;
+pub mod users;

@@ -1,0 +1,60 @@
+[package]
+name = "pos"
+version = "0.1.0"
+description = "Offline-first retail POS"
+authors = ["you"]
+edition = "2021"
+default-run = "pos"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "pos_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+specta = { version = "2.0.0-rc.22", features = ["uuid"] }
+specta-typescript = "0.0.9"
+tauri-specta = { version = "2.0.0-rc.21", features = ["derive", "typescript"] }
+sqlx = { version = "0.8", default-features = false, features = [
+  "runtime-tokio",
+  "sqlite",
+  "macros",
+  "migrate",
+  "uuid",
+] }
+# Feature-unify libsqlite3-sys (pulled in transitively by sqlx-sqlite) so the
+# vendored SQLite is compiled with SQLCipher support built in.
+libsqlite3-sys = { version = "0.30", features = ["bundled-sqlcipher"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+uuid = { version = "1", features = ["v7", "serde"] }
+rust_decimal = { version = "1", features = ["serde"] }
+argon2 = "0.5"
+# argon2's `password-hash` re-export needs `getrandom` for OsRng; pull it in
+# directly so cargo unifies the feature across the shared dependency.
+password-hash = { version = "0.5", features = ["getrandom"] }
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+
+[dev-dependencies]
+tempfile = "3"
+
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

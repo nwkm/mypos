@@ -1,0 +1,117 @@
+import type { CartTotals } from "../../lib/ipc/bindings";
+import type { CartLineItem } from "../../stores/cartStore";
+
+function formatCents(cents: number): string {
+  return `$${(cents / 100).toFixed(2)}`;
+}
+
+export function CurrentSalePanel({
+  lines,
+  setQty,
+  removeItem,
+  clear,
+  quote,
+  onOpenTender,
+}: {
+  lines: CartLineItem[];
+  setQty: (variantId: string, qty: number) => void;
+  removeItem: (variantId: string) => void;
+  clear: () => void;
+  quote: CartTotals | undefined;
+  onOpenTender: () => void;
+}) {
+  return (
+    <aside className="flex h-full flex-col rounded-lg border border-slate-200 bg-white shadow-sm">
+      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <h2 className="text-lg font-semibold text-slate-900">Current Sale</h2>
+        <button
+          onClick={clear}
+          disabled={lines.length === 0}
+          className="text-xs font-medium text-slate-500 hover:text-red-600 disabled:opacity-40"
+        >
+          Clear cart
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-4 py-3">
+        {lines.length === 0 ? (
+          <p className="py-8 text-center text-sm text-slate-400">
+            No items yet.
+            <br />
+            Tap a product to add it.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {lines.map((line) => (
+              <li
+                key={line.variantId}
+                className="flex items-center justify-between gap-2 rounded border border-slate-100 p-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-slate-900">{line.productName}</p>
+                  <p className="text-xs text-slate-500">{line.sku}</p>
+                  <p className="text-sm font-bold text-blue-600">
+                    {formatCents(line.unitPriceCents * line.qty)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setQty(line.variantId, line.qty - 1)}
+                    className="h-6 w-6 rounded bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  >
+                    −
+                  </button>
+                  <span className="w-6 text-center text-sm">{line.qty}</span>
+                  <button
+                    onClick={() => setQty(line.variantId, line.qty + 1)}
+                    className="h-6 w-6 rounded bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  >
+                    +
+                  </button>
+                  <button
+                    onClick={() => removeItem(line.variantId)}
+                    className="ml-1 text-slate-400 hover:text-red-600"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="border-t border-slate-200 px-4 py-3">
+        <div className="flex justify-between text-sm text-slate-500">
+          <span>Subtotal</span>
+          <span>{quote ? formatCents(quote.subtotal_cents) : "—"}</span>
+        </div>
+        <div className="mt-1 flex justify-between text-sm text-slate-500">
+          <span>Tax</span>
+          <span>{quote ? formatCents(quote.tax_cents) : "—"}</span>
+        </div>
+        <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
+          <span>Total</span>
+          <span>{quote ? formatCents(quote.total_cents) : "—"}</span>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            onClick={onOpenTender}
+            disabled={!quote}
+            className="rounded bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            Cash
+          </button>
+          <button
+            onClick={onOpenTender}
+            disabled={!quote}
+            className="rounded bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+          >
+            Card
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}

@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .invoice-printable,
+  .invoice-printable * {
+    visibility: visible;
+  }
+  .invoice-printable {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    border: none;
+    max-height: none;
+    overflow: visible;
+  }
+}

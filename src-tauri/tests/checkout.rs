@@ -1,0 +1,237 @@
+use pos_lib::db::repositories::{inventory, products, stores, tax_rates};
+use pos_lib::db::{self, DbPool};
+use pos_lib::services::sale_service::{self, CartLine, CheckoutError, CheckoutInput, PaymentInput};
+
+fn cart_line(fx: &Fixture, qty: i32) -> CartLine {
+    CartLine {
+        variant_id: fx.variant_id.clone(),
+        qty,
+        unit_price_cents: 1000,
+        discount: None,
+    }
+}
+
+async fn test_db() -> (DbPool, tempfile::TempDir) {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("test.db");
+    let pool = db::connect(&path, "test-key").await.expect("connect");
+    (pool, dir)
+}
+
+struct Fixture {
+    store_id: String,
+    terminal_id: String,
+    cashier_id: String,
+    variant_id: String,
+}
+
+async fn seed(pool: &DbPool, price_cents: i64, tax_rate_bps: i32) -> Fixture {
+    let store = stores::get_or_create_default(pool).await.expect("store");
+    let (terminal_id, cashier) = sale_service::default_actor(pool, &store.id)
+        .await
+        .expect("actor");
+
+    let tax_rate = tax_rates::create(pool, &store.id, "Standard", tax_rate_bps)
+        .await
+        .expect("tax rate");
+
+    let product = products::create_product(
+        pool,
+        products::NewProduct {
+            store_id: &store.id,
+            category_id: None,
+            name: "Widget",
+            description: None,
+            tax_rate_id: Some(&tax_rate.id),
+        },
+    )
+    .await
+    .expect("product");
+
+    let variant = products::create_variant(pool, &product.id, "WID-1", "Widget")
+        .await
+        .expect("variant");
+
+    products::set_price(pool, &variant.id, &store.id, price_cents, 0)
+        .await
+        .expect("price");
+
+    Fixture {
+        store_id: store.id,
+        terminal_id,
+        cashier_id: cashier.id,
+        variant_id: variant.id,
+    }
+}
+
+fn checkout_input(fx: &Fixture, sale_id: &str, qty: i32, tendered_cents: i64) -> CheckoutInput {
+    CheckoutInput {
+        sale_id: sale_id.to_string(),
+        store_id: fx.store_id.clone(),
+        terminal_id: fx.terminal_id.clone(),
+        shift_id: None,
+        cashier_id: fx.cashier_id.clone(),
+        lines: vec![CartLine {
+            variant_id: fx.variant_id.clone(),
+            qty,
+            unit_price_cents: 1000,
+            discount: None,
+        }],
+        payments: vec![PaymentInput {
+            method: "cash".to_string(),
+            amount_cents: tendered_cents,
+        }],
+    }
+}
+
+#[tokio::test]
+async fn checks_out_a_sale_and_records_tax_and_stock_movement() {
+    let (pool, _dir) = test_db().await;
+    let fx = seed(&pool, 1000, 825).await; // $10.00, 8.25% tax
+
+    let sale_id = uuid::Uuid::now_v7().to_string();
+    let receipt = sale_service::checkout(&pool, checkout_input(&fx, &sale_id, 2, 2200))
+        .await
+        .expect("checkout");
+
+    // subtotal 2000, tax 8.25% of 2000 = 165, total 2165, tendered 2200 -> change 35
+    assert_eq!(receipt.sale.subtotal_cents, 2000);
+    assert_eq!(receipt.sale.tax_cents, 165);
+    assert_eq!(receipt.sale.total_cents, 2165);
+    assert_eq!(receipt.change_due_cents, 35);
+    assert_eq!(receipt.lines.len(), 1);
+    assert_eq!(receipt.payments.len(), 1);
+
+    let stock = inventory::get_stock_level(&pool, &fx.store_id, &fx.variant_id)
+        .await
+        .expect("stock level");
+    assert_eq!(stock, -2);
+}
+
+#[tokio::test]
+async fn retrying_the_same_sale_id_is_idempotent() {
+    let (pool, _dir) = test_db().await;
+    let fx = seed(&pool, 1000, 0).await;
+
+    let sale_id = uuid::Uuid::now_v7().to_string();
+    let first = sale_service::checkout(&pool, checkout_input(&fx, &sale_id, 1, 1000))
+        .await
+        .expect("first checkout");
+    let second = sale_service::checkout(&pool, checkout_input(&fx, &sale_id, 1, 1000))
+        .await
+        .expect("retried checkout");
+
+    assert_eq!(first.sale.id, second.sale.id);
+    assert_eq!(first.sale.created_at, second.sale.created_at);
+
+    // stock should only have moved once despite the retry
+    let stock = inventory::get_stock_level(&pool, &fx.store_id, &fx.variant_id)
+        .await
+        .expect("stock level");
+    assert_eq!(stock, -1);
+}
+
+#[tokio::test]
+async fn rejects_insufficient_tender() {
+    let (pool, _dir) = test_db().await;
+    let fx = seed(&pool, 1000, 0).await;
+
+    let sale_id = uuid::Uuid::now_v7().to_string();
+    let err = sale_service::checkout(&pool, checkout_input(&fx, &sale_id, 1, 500))
+        .await
+        .expect_err("should reject underpayment");
+
+    assert!(matches!(err, CheckoutError::Tender(_)));
+
+    // no stock movement should have happened
+    let stock = inventory::get_stock_level(&pool, &fx.store_id, &fx.variant_id)
+        .await
+        .expect("stock level");
+    assert_eq!(stock, 0);
+}
+
+#[tokio::test]
+async fn rejects_empty_cart() {
+    let (pool, _dir) = test_db().await;
+    let store = stores::get_or_create_default(&pool).await.expect("store");
+    let (terminal_id, cashier) = sale_service::default_actor(&pool, &store.id)
+        .await
+        .expect("actor");
+
+    let err = sale_service::checkout(
+        &pool,
+        CheckoutInput {
+            sale_id: uuid::Uuid::now_v7().to_string(),
+            store_id: store.id,
+            terminal_id,
+            shift_id: None,
+            cashier_id: cashier.id,
+            lines: vec![],
+            payments: vec![],
+        },
+    )
+    .await
+    .expect_err("should reject empty cart");
+
+    assert!(matches!(err, CheckoutError::EmptyCart));
+}
+
+#[tokio::test]
+async fn two_offline_registers_selling_the_same_sku_sum_correctly() {
+    let (pool, _dir) = test_db().await;
+    let fx = seed(&pool, 1000, 0).await;
+
+    let sale_a = uuid::Uuid::now_v7().to_string();
+    let sale_b = uuid::Uuid::now_v7().to_string();
+    sale_service::checkout(&pool, checkout_input(&fx, &sale_a, 3, 3000))
+        .await
+        .expect("register A checkout");
+    sale_service::checkout(&pool, checkout_input(&fx, &sale_b, 5, 5000))
+        .await
+        .expect("register B checkout");
+
+    let stock = inventory::get_stock_level(&pool, &fx.store_id, &fx.variant_id)
+        .await
+        .expect("stock level");
+    assert_eq!(stock, -8);
+}
+
+#[tokio::test]
+async fn quote_cart_matches_the_eventual_checkout_total() {
+    let (pool, _dir) = test_db().await;
+    let fx = seed(&pool, 1000, 825).await; // $10.00, 8.25% tax
+
+    let quote = sale_service::quote_cart(&pool, &fx.store_id, &[cart_line(&fx, 2)])
+        .await
+        .expect("quote");
+    assert_eq!(quote.subtotal_cents, 2000);
+    assert_eq!(quote.tax_cents, 165);
+    assert_eq!(quote.total_cents, 2165);
+
+    let sale_id = uuid::Uuid::now_v7().to_string();
+    let receipt = sale_service::checkout(&pool, checkout_input(&fx, &sale_id, 2, 2165))
+        .await
+        .expect("checkout");
+    assert_eq!(receipt.sale.total_cents, quote.total_cents);
+}
+
+#[tokio::test]
+async fn quote_cart_rejects_unknown_variant() {
+    let (pool, _dir) = test_db().await;
+    let store = stores::get_or_create_default(&pool).await.expect("store");
+
+    let err = sale_service::quote_cart(
+        &pool,
+        &store.id,
+        &[CartLine {
+            variant_id: "does-not-exist".to_string(),
+            qty: 1,
+            unit_price_cents: 1000,
+            discount: None,
+        }],
+    )
+    .await
+    .expect_err("should reject unknown variant");
+
+    assert!(matches!(err, CheckoutError::VariantNotFound(_)));
+}

@@ -1,0 +1,313 @@
+use crate::db::models::{Barcode, Price, Product, ProductSearchResult, ProductVariant};
+use crate::db::time::now_millis;
+use crate::db::DbPool;
+use uuid::Uuid;
+
+pub struct NewProduct<'a> {
+    pub store_id: &'a str,
+    pub category_id: Option<&'a str>,
+    pub name: &'a str,
+    pub description: Option<&'a str>,
+    pub tax_rate_id: Option<&'a str>,
+}
+
+pub async fn create_product(pool: &DbPool, new: NewProduct<'_>) -> Result<Product, sqlx::Error> {
+    let id = Uuid::now_v7().to_string();
+    let updated_at = now_millis();
+
+    sqlx::query(
+        "INSERT INTO products (id, store_id, category_id, name, description, tax_rate_id, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(&id)
+    .bind(new.store_id)
+    .bind(new.category_id)
+    .bind(new.name)
+    .bind(new.description)
+    .bind(new.tax_rate_id)
+    .bind(updated_at)
+    .execute(pool)
+    .await?;
+
+    Ok(Product {
+        id,
+        store_id: new.store_id.to_string(),
+        category_id: new.category_id.map(str::to_string),
+        name: new.name.to_string(),
+        description: new.description.map(str::to_string),
+        tax_rate_id: new.tax_rate_id.map(str::to_string),
+        updated_at,
+        version: 1,
+        deleted: false,
+    })
+}
+
+pub async fn list_products(pool: &DbPool, store_id: &str) -> Result<Vec<Product>, sqlx::Error> {
+    sqlx::query_as::<_, Product>(
+        "SELECT id, store_id, category_id, name, description, tax_rate_id, updated_at, version, deleted
+         FROM products WHERE store_id = ? AND deleted = 0 ORDER BY name",
+    )
+    .bind(store_id)
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn create_variant(
+    pool: &DbPool,
+    product_id: &str,
+    sku: &str,
+    name: &str,
+) -> Result<ProductVariant, sqlx::Error> {
+    let id = Uuid::now_v7().to_string();
+    let updated_at = now_millis();
+
+    let mut tx = pool.begin().await?;
+
+    sqlx::query(
+        "INSERT INTO product_variants (id, product_id, sku, name, updated_at) VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(&id)
+    .bind(product_id)
+    .bind(sku)
+    .bind(name)
+    .bind(updated_at)
+    .execute(&mut *tx)
+    .await?;
+
+    let product_name: String = sqlx::query_scalar("SELECT name FROM products WHERE id = ?")
+        .bind(product_id)
+        .fetch_one(&mut *tx)
+        .await?;
+
+    index_variant_for_search(&mut tx, &id, product_id, &product_name, sku).await?;
+
+    tx.commit().await?;
+
+    Ok(ProductVariant {
+        id,
+        product_id: product_id.to_string(),
+        sku: sku.to_string(),
+        name: name.to_string(),
+        updated_at,
+        version: 1,
+        deleted: false,
+    })
+}
+
+/// Replaces this variant's row in `products_fts`. Called whenever a
+/// variant's sku/name (or its parent product's name) changes.
+async fn index_variant_for_search(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    variant_id: &str,
+    product_id: &str,
+    product_name: &str,
+    sku: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM products_fts WHERE variant_id = ?")
+        .bind(variant_id)
+        .execute(&mut **tx)
+        .await?;
+
+    sqlx::query("INSERT INTO products_fts (variant_id, product_id, name, sku) VALUES (?, ?, ?, ?)")
+        .bind(variant_id)
+        .bind(product_id)
+        .bind(product_name)
+        .bind(sku)
+        .execute(&mut **tx)
+        .await?;
+
+    Ok(())
+}
+
+pub async fn add_barcode(
+    pool: &DbPool,
+    variant_id: &str,
+    code: &str,
+) -> Result<Barcode, sqlx::Error> {
+    let id = Uuid::now_v7().to_string();
+
+    sqlx::query("INSERT INTO barcodes (id, variant_id, code, updated_at) VALUES (?, ?, ?, ?)")
+        .bind(&id)
+        .bind(variant_id)
+        .bind(code)
+        .bind(now_millis())
+        .execute(pool)
+        .await?;
+
+    Ok(Barcode {
+        id,
+        variant_id: variant_id.to_string(),
+        code: code.to_string(),
+    })
+}
+
+pub async fn set_price(
+    pool: &DbPool,
+    variant_id: &str,
+    store_id: &str,
+    price_cents: i64,
+    effective_from: i64,
+) -> Result<Price, sqlx::Error> {
+    let id = Uuid::now_v7().to_string();
+
+    sqlx::query(
+        "INSERT INTO prices (id, variant_id, store_id, price_cents, currency, effective_from, updated_at)
+         VALUES (?, ?, ?, ?, 'USD', ?, ?)",
+    )
+    .bind(&id)
+    .bind(variant_id)
+    .bind(store_id)
+    .bind(price_cents)
+    .bind(effective_from)
+    .bind(now_millis())
+    .execute(pool)
+    .await?;
+
+    Ok(Price {
+        id,
+        variant_id: variant_id.to_string(),
+        store_id: store_id.to_string(),
+        price_cents,
+        currency: "USD".to_string(),
+        effective_from,
+    })
+}
+
+pub async fn get_current_price(
+    pool: &DbPool,
+    variant_id: &str,
+    store_id: &str,
+) -> Result<Option<Price>, sqlx::Error> {
+    sqlx::query_as::<_, Price>(
+        "SELECT id, variant_id, store_id, price_cents, currency, effective_from
+         FROM prices
+         WHERE variant_id = ? AND store_id = ? AND deleted = 0 AND effective_from <= ?
+         ORDER BY effective_from DESC LIMIT 1",
+    )
+    .bind(variant_id)
+    .bind(store_id)
+    .bind(now_millis())
+    .fetch_optional(pool)
+    .await
+}
+
+/// Fast catalog search via FTS5, scoped to a store's current prices.
+pub async fn search(
+    pool: &DbPool,
+    store_id: &str,
+    query: &str,
+    limit: i64,
+) -> Result<Vec<ProductSearchResult>, sqlx::Error> {
+    // FTS5 prefix match on each token so partial typing ("mil" -> "milk") works.
+    let match_query = query
+        .split_whitespace()
+        .map(|term| format!("{}*", term.replace(['"', '*'], "")))
+        .collect::<Vec<_>>()
+        .join(" ");
+
+    if match_query.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    sqlx::query_as::<_, ProductSearchResult>(
+        "SELECT
+            v.id AS variant_id,
+            p.id AS product_id,
+            p.name AS product_name,
+            v.sku AS sku,
+            (SELECT price_cents FROM prices
+             WHERE variant_id = v.id AND store_id = ? AND deleted = 0 AND effective_from <= ?
+             ORDER BY effective_from DESC LIMIT 1) AS price_cents,
+            c.name AS category_name,
+            COALESCE(sl.qty_on_hand, 0) AS qty_on_hand
+         FROM products_fts f
+         JOIN product_variants v ON v.id = f.variant_id
+         JOIN products p ON p.id = f.product_id
+         LEFT JOIN categories c ON c.id = p.category_id
+         LEFT JOIN stock_levels sl ON sl.variant_id = v.id AND sl.store_id = ?
+         WHERE products_fts MATCH ? AND p.store_id = ? AND v.deleted = 0 AND p.deleted = 0
+         ORDER BY rank
+         LIMIT ?",
+    )
+    .bind(store_id)
+    .bind(now_millis())
+    .bind(store_id)
+    .bind(match_query)
+    .bind(store_id)
+    .bind(limit)
+    .fetch_all(pool)
+    .await
+}
+
+/// Browse the catalog by category (or all products), for the register grid.
+pub async fn browse(
+    pool: &DbPool,
+    store_id: &str,
+    category_id: Option<&str>,
+    limit: i64,
+    offset: i64,
+) -> Result<Vec<ProductSearchResult>, sqlx::Error> {
+    sqlx::query_as::<_, ProductSearchResult>(
+        "SELECT
+            v.id AS variant_id,
+            p.id AS product_id,
+            p.name AS product_name,
+            v.sku AS sku,
+            (SELECT price_cents FROM prices
+             WHERE variant_id = v.id AND store_id = ? AND deleted = 0 AND effective_from <= ?
+             ORDER BY effective_from DESC LIMIT 1) AS price_cents,
+            c.name AS category_name,
+            COALESCE(sl.qty_on_hand, 0) AS qty_on_hand
+         FROM product_variants v
+         JOIN products p ON p.id = v.product_id
+         LEFT JOIN categories c ON c.id = p.category_id
+         LEFT JOIN stock_levels sl ON sl.variant_id = v.id AND sl.store_id = ?
+         WHERE p.store_id = ? AND v.deleted = 0 AND p.deleted = 0
+           AND (? IS NULL OR p.category_id = ?)
+         ORDER BY p.name, v.sku
+         LIMIT ? OFFSET ?",
+    )
+    .bind(store_id)
+    .bind(now_millis())
+    .bind(store_id)
+    .bind(store_id)
+    .bind(category_id)
+    .bind(category_id)
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn find_by_barcode(
+    pool: &DbPool,
+    store_id: &str,
+    code: &str,
+) -> Result<Option<ProductSearchResult>, sqlx::Error> {
+    sqlx::query_as::<_, ProductSearchResult>(
+        "SELECT
+            v.id AS variant_id,
+            p.id AS product_id,
+            p.name AS product_name,
+            v.sku AS sku,
+            (SELECT price_cents FROM prices
+             WHERE variant_id = v.id AND store_id = ? AND deleted = 0 AND effective_from <= ?
+             ORDER BY effective_from DESC LIMIT 1) AS price_cents,
+            c.name AS category_name,
+            COALESCE(sl.qty_on_hand, 0) AS qty_on_hand
+         FROM barcodes b
+         JOIN product_variants v ON v.id = b.variant_id
+         JOIN products p ON p.id = v.product_id
+         LEFT JOIN categories c ON c.id = p.category_id
+         LEFT JOIN stock_levels sl ON sl.variant_id = v.id AND sl.store_id = ?
+         WHERE b.code = ? AND b.deleted = 0 AND p.store_id = ? AND v.deleted = 0 AND p.deleted = 0
+         LIMIT 1",
+    )
+    .bind(store_id)
+    .bind(now_millis())
+    .bind(store_id)
+    .bind(code)
+    .bind(store_id)
+    .fetch_optional(pool)
+    .await
+}
