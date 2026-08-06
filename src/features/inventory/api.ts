@@ -4,6 +4,8 @@ import { unwrap } from "../../lib/ipc/unwrap";
 export const inventoryApi = {
   listStockLevels: (storeId: string) => unwrap(commands.listStockLevels(storeId)),
 
+  summary: (storeId: string) => unwrap(commands.inventorySummary(storeId)),
+
   listStockMovements: (storeId: string, variantId: string) =>
     unwrap(commands.listStockMovements(storeId, variantId)),
 

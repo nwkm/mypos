@@ -9,6 +9,14 @@ export function useStockLevels(storeId: string | undefined) {
   });
 }
 
+export function useInventorySummary(storeId: string | undefined) {
+  return useQuery({
+    queryKey: ["inventorySummary", storeId],
+    queryFn: () => inventoryApi.summary(storeId as string),
+    enabled: !!storeId,
+  });
+}
+
 export function useReceiveStock(storeId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({

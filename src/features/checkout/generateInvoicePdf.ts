@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import type { SaleReceipt } from "../../lib/ipc/bindings";
 import type { CartLineItem } from "../../stores/cartStore";
-import { formatOrderNumber } from "./orderNumber";
+import { formatInvoiceNumber, formatOrderNumber } from "./orderNumber";
 
 function formatCents(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
@@ -29,6 +29,7 @@ export function generateInvoicePdf(
 ): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const orderNumber = formatOrderNumber(receipt.sale.created_at);
+  const invoiceNumber = formatInvoiceNumber(receipt.sale.created_at);
   const lineNameByVariant = new Map(lines.map((l) => [l.variantId, l]));
 
   // Header band
@@ -47,7 +48,7 @@ export function generateInvoicePdf(
   doc.text("INVOICE", RIGHT, 13, { align: "right" });
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
-  doc.text(orderNumber, RIGHT, 19, { align: "right" });
+  doc.text(invoiceNumber, RIGHT, 19, { align: "right" });
   doc.text(formatDateTime(receipt.sale.created_at), RIGHT, 24, { align: "right" });
 
   // Billed to / details

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { SaleReceipt } from "../../lib/ipc/bindings";
 import type { CartLineItem } from "../../stores/cartStore";
-import { formatOrderNumber } from "./orderNumber";
+import { formatInvoiceNumber, formatOrderNumber } from "./orderNumber";
 import { generateInvoicePdf } from "./generateInvoicePdf";
 
 function formatCents(cents: number): string {
@@ -115,20 +115,21 @@ export function InvoiceModal({
 }) {
   const [shareMessage, setShareMessage] = useState<string | null>(null);
   const orderNumber = formatOrderNumber(receipt.sale.created_at);
+  const invoiceNumber = formatInvoiceNumber(receipt.sale.created_at);
   const lineNameByVariant = new Map(lines.map((l) => [l.variantId, l]));
 
   function handleDownload() {
     const doc = generateInvoicePdf(receipt, lines, storeName, cashierName);
-    doc.save(`Invoice-${orderNumber}.pdf`);
+    doc.save(`Invoice-${invoiceNumber}.pdf`);
   }
 
   async function handleShare() {
-    const summary = `${storeName ?? "POS System"} — Invoice ${orderNumber}\nTotal: ${formatCents(
+    const summary = `${storeName ?? "POS System"} — Invoice ${invoiceNumber}\nTotal: ${formatCents(
       receipt.sale.total_cents,
     )}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: `Invoice ${orderNumber}`, text: summary });
+        await navigator.share({ title: `Invoice ${invoiceNumber}`, text: summary });
       } catch {
         // user cancelled the share sheet — nothing to do
       }
@@ -180,7 +181,7 @@ export function InvoiceModal({
             </div>
             <div className="text-right">
               <p className="text-2xl font-bold tracking-wide">INVOICE</p>
-              <p className="mt-1 text-sm text-blue-100">{orderNumber}</p>
+              <p className="mt-1 text-sm text-blue-100">{invoiceNumber}</p>
               <p className="text-sm text-blue-100">{formatDateTime(receipt.sale.created_at)}</p>
             </div>
           </div>

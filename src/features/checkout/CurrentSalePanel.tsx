@@ -1,4 +1,4 @@
-import type { CartTotals } from "../../lib/ipc/bindings";
+import type { CartTotals, CustomerWithStats } from "../../lib/ipc/bindings";
 import type { CartLineItem } from "../../stores/cartStore";
 
 function formatCents(cents: number): string {
@@ -12,6 +12,9 @@ export function CurrentSalePanel({
   clear,
   quote,
   onOpenTender,
+  customers,
+  customerId,
+  onCustomerChange,
 }: {
   lines: CartLineItem[];
   setQty: (variantId: string, qty: number) => void;
@@ -19,6 +22,9 @@ export function CurrentSalePanel({
   clear: () => void;
   quote: CartTotals | undefined;
   onOpenTender: () => void;
+  customers?: CustomerWithStats[];
+  customerId?: string | null;
+  onCustomerChange?: (customerId: string | null) => void;
 }) {
   return (
     <aside className="flex h-full flex-col rounded-lg border border-slate-200 bg-white shadow-sm">
@@ -32,6 +38,23 @@ export function CurrentSalePanel({
           Clear cart
         </button>
       </div>
+
+      {onCustomerChange && (
+        <div className="border-b border-slate-200 px-4 py-2">
+          <select
+            value={customerId ?? ""}
+            onChange={(e) => onCustomerChange(e.target.value || null)}
+            className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700"
+          >
+            <option value="">Walk-in customer</option>
+            {(customers ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div className="flex-1 overflow-y-auto px-4 py-3">
         {lines.length === 0 ? (

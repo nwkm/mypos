@@ -36,7 +36,7 @@ export function LoginPage() {
     if (!selected || pin.length === 0) return;
     try {
       await login.mutateAsync({ userId: selected.id, pin });
-      navigate({ to: "/register" });
+      navigate({ to: "/" });
     } catch {
       setPin("");
     }

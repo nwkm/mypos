@@ -5,8 +5,9 @@ import { ProductCard } from "../catalog/ProductCard";
 import { useCatalogBrowse, useDefaultStore, useProductSearch } from "../catalog/hooks";
 import { catalogApi } from "../catalog/api";
 import { useCartStore, type CartLineItem } from "../../stores/cartStore";
-import { AppHeader } from "../auth/AppHeader";
-import { useRequireAuth } from "../auth/useRequireAuth";
+import { useAuthStore } from "../../stores/authStore";
+import { usePageHeader } from "../../stores/pageHeaderStore";
+import { useCustomers } from "../customers/hooks";
 import { useOpenShift } from "../shifts/hooks";
 import { ShiftBar } from "../shifts/ShiftBar";
 import { TenderModal } from "./TenderModal";
@@ -17,9 +18,11 @@ import { toCartLines, useCartQuote, useCheckout } from "./hooks";
 import type { PaymentInput, SaleReceipt } from "../../lib/ipc/bindings";
 
 export function RegisterPage() {
-  const session = useRequireAuth();
+  usePageHeader("Terminal");
+  const session = useAuthStore((s) => s.session);
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [customerId, setCustomerId] = useState<string | null>(null);
   const debouncedQuery = useDebouncedValue(query, 200);
   const [showTender, setShowTender] = useState(false);
   const [receipt, setReceipt] = useState<SaleReceipt | null>(null);
@@ -31,6 +34,7 @@ export function RegisterPage() {
   const browseQuery = useCatalogBrowse(session?.store_id, categoryId);
   const openShiftQuery = useOpenShift();
   const storeQuery = useDefaultStore();
+  const customersQuery = useCustomers(session?.store_id);
 
   const { lines, addItem, setQty, removeItem, clear } = useCartStore();
   const quoteQuery = useCartQuote(lines);
@@ -53,6 +57,7 @@ export function RegisterPage() {
     const result = await checkout.mutateAsync({
       sale_id: crypto.randomUUID(),
       shift_id: openShiftQuery.data?.id ?? null,
+      customer_id: customerId,
       lines: toCartLines(lines),
       payments,
     });
@@ -65,12 +70,11 @@ export function RegisterPage() {
   function handleNewSale() {
     setReceipt(null);
     setShowInvoice(false);
+    setCustomerId(null);
   }
 
   return (
-    <div className="flex h-screen flex-col gap-4 p-6">
-      <AppHeader session={session} title="Register" />
-
+    <div className="flex h-full flex-col gap-4 p-6">
       <ShiftBar />
 
       <div className="flex gap-3">
@@ -81,7 +85,7 @@ export function RegisterPage() {
             if (e.key === "Enter") handleBarcodeEnter();
           }}
           placeholder="Search / scan barcode (press Enter)…"
-          className="flex-1 rounded border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+          className="h-9 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           autoFocus
         />
         <CategorySelect storeId={session.store_id} value={categoryId} onChange={setCategoryId} />
@@ -107,6 +111,9 @@ export function RegisterPage() {
           clear={clear}
           quote={quoteQuery.data}
           onOpenTender={() => setShowTender(true)}
+          customers={customersQuery.data}
+          customerId={customerId}
+          onCustomerChange={setCustomerId}
         />
       </div>
 

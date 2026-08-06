@@ -34,9 +34,28 @@ async listCategories(storeId: string) : Promise<Result<Category[], string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async createCategory(storeId: string, name: string, parentId: string | null) : Promise<Result<Category, string>> {
+async createCategory(storeId: string, name: string, parentId: string | null, icon: string | null, description: string | null) : Promise<Result<Category, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("create_category", { storeId, name, parentId }) };
+    return { status: "ok", data: await TAURI_INVOKE("create_category", { storeId, name, parentId, icon, description }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateCategory(categoryId: string, name: string, icon: string | null, description: string | null) : Promise<Result<Category, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_category", { categoryId, name, icon, description }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Categories with a live product count, for the Categories admin page.
+ */
+async listCategoriesWithCounts(storeId: string) : Promise<Result<CategoryWithCount[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_categories_with_counts", { storeId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -66,17 +85,53 @@ async listProducts(storeId: string) : Promise<Result<Product[], string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async createProduct(storeId: string, categoryId: string | null, name: string, description: string | null, taxRateId: string | null) : Promise<Result<Product, string>> {
+/**
+ * The row the Products admin table renders, filtered by an optional
+ * name/sku search and category.
+ */
+async listProductsAdmin(storeId: string, query: string | null, categoryId: string | null) : Promise<Result<ProductAdminRow[], string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("create_product", { storeId, categoryId, name, description, taxRateId }) };
+    return { status: "ok", data: await TAURI_INVOKE("list_products_admin", { storeId, query, categoryId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
-async createVariant(productId: string, sku: string, name: string) : Promise<Result<ProductVariant, string>> {
+async createProduct(storeId: string, categoryId: string | null, name: string, description: string | null, taxRateId: string | null, supplierId: string | null, imagePath: string | null) : Promise<Result<Product, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("create_variant", { productId, sku, name }) };
+    return { status: "ok", data: await TAURI_INVOKE("create_product", { storeId, categoryId, name, description, taxRateId, supplierId, imagePath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateProduct(productId: string, categoryId: string | null, name: string, description: string | null, taxRateId: string | null, supplierId: string | null, imagePath: string | null) : Promise<Result<Product, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_product", { productId, categoryId, name, description, taxRateId, supplierId, imagePath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateVariant(variantId: string, sku: string, name: string, costCents: number, lowStockThreshold: number) : Promise<Result<ProductVariant, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_variant", { variantId, sku, name, costCents, lowStockThreshold }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setProductActive(productId: string, active: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_product_active", { productId, active }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createVariant(productId: string, sku: string, name: string, costCents: number, lowStockThreshold: number) : Promise<Result<ProductVariant, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_variant", { productId, sku, name, costCents, lowStockThreshold }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -85,6 +140,14 @@ async createVariant(productId: string, sku: string, name: string) : Promise<Resu
 async addBarcode(variantId: string, code: string) : Promise<Result<Barcode, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("add_barcode", { variantId, code }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setBarcode(variantId: string, code: string | null) : Promise<Result<Barcode | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_barcode", { variantId, code }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -122,6 +185,17 @@ async findByBarcode(storeId: string, code: string) : Promise<Result<ProductSearc
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Everything the product edit form needs to prefill, in one call.
+ */
+async getProductEditDetail(storeId: string, productId: string) : Promise<Result<ProductEditDetail | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_product_edit_detail", { storeId, productId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async quoteCart(lines: CartLine[]) : Promise<Result<CartTotals, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("quote_cart", { lines }) };
@@ -141,6 +215,14 @@ async checkoutSale(request: CheckoutRequest) : Promise<Result<SaleReceipt, strin
 async listStockLevels(storeId: string) : Promise<Result<StockLevel[], string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_stock_levels", { storeId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async inventorySummary(storeId: string) : Promise<Result<InventorySummary, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("inventory_summary", { storeId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -240,9 +322,17 @@ async listUsers() : Promise<Result<User[], string>> {
 /**
  * Provisions a new login-able account. Admin-only (`users.manage`).
  */
-async createUser(displayName: string, pin: string, roleId: string) : Promise<Result<User, string>> {
+async createUser(displayName: string, pin: string, roleId: string, email: string | null, phone: string | null, username: string | null, employeeCode: string | null, hireDate: number | null, managerId: string | null) : Promise<Result<User, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("create_user", { displayName, pin, roleId }) };
+    return { status: "ok", data: await TAURI_INVOKE("create_user", { displayName, pin, roleId, email, phone, username, employeeCode, hireDate, managerId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setUserActive(userId: string, active: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_user_active", { userId, active }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -287,6 +377,177 @@ async payOut(shiftId: string, amountCents: number, reason: string | null) : Prom
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async listCustomers(storeId: string, query: string | null) : Promise<Result<CustomerWithStats[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_customers", { storeId, query }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getCustomer(customerId: string) : Promise<Result<Customer | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_customer", { customerId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createCustomer(storeId: string, name: string, phone: string | null, email: string | null, notes: string | null) : Promise<Result<Customer, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_customer", { storeId, name, phone, email, notes }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateCustomer(customerId: string, name: string, phone: string | null, email: string | null, notes: string | null) : Promise<Result<Customer, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_customer", { customerId, name, phone, email, notes }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteCustomer(customerId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_customer", { customerId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listSuppliers(storeId: string) : Promise<Result<SupplierWithCount[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_suppliers", { storeId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createSupplier(storeId: string, name: string, contactName: string | null, phone: string | null, email: string | null, address: string | null) : Promise<Result<Supplier, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_supplier", { storeId, name, contactName, phone, email, address }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateSupplier(supplierId: string, name: string, contactName: string | null, phone: string | null, email: string | null, address: string | null) : Promise<Result<Supplier, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_supplier", { supplierId, name, contactName, phone, email, address }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteSupplier(supplierId: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_supplier", { supplierId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listPurchaseOrders(storeId: string) : Promise<Result<PurchaseOrderSummary[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_purchase_orders", { storeId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getPurchaseOrder(purchaseOrderId: string) : Promise<Result<PurchaseOrderDetail, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_purchase_order", { purchaseOrderId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async createPurchaseOrder(input: CreatePurchaseOrderInput) : Promise<Result<PurchaseOrder, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("create_purchase_order", { input }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async receivePurchaseOrder(purchaseOrderId: string) : Promise<Result<PurchaseOrder, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("receive_purchase_order", { purchaseOrderId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async listOrders(storeId: string, query: string | null, status: string | null, limit: number, offset: number) : Promise<Result<OrderSummary[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_orders", { storeId, query, status, limit, offset }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getOrderDetail(saleId: string) : Promise<Result<OrderDetail | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_order_detail", { saleId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Marks a sale as voided/refunded. Gated on `refund.create` — cashiers
+ * can ring sales but only managers/admins can reverse them.
+ */
+async refundOrder(saleId: string) : Promise<Result<Sale, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("refund_order", { saleId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The Reports page in one call: sales/profit/orders/AOV, payment method
+ * breakdown, top products, and a day-by-day table, all over the trailing
+ * 30 days.
+ */
+async salesReport(storeId: string) : Promise<Result<SalesReport, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("sales_report", { storeId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The Analytics page in one call: totals over the trailing 12 months, the
+ * monthly trend line, and the top-products bar chart's data.
+ */
+async analyticsReport(storeId: string) : Promise<Result<AnalyticsSummary, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("analytics_report", { storeId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Persists an uploaded product image under the app data directory and
+ * returns the relative path to store on `products.image_path`. The
+ * frontend reads the file into bytes itself (a plain `<input type=file>`
+ * + `ArrayBuffer`), so no native file-picker plugin is needed.
+ */
+async saveProductImage(filename: string, bytes: number[]) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_product_image", { filename, bytes }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -300,12 +561,26 @@ async payOut(shiftId: string, amountCents: number, reason: string | null) : Prom
 
 /** user-defined types **/
 
+export type AnalyticsSummary = { total_sales_cents: number; orders: number; units_sold: number; monthly_trend: MonthlySales[]; top_products: TopProduct[] }
 export type Barcode = { id: string; variant_id: string; code: string }
 export type CartLine = { variant_id: string; qty: number; unit_price_cents: number; discount: Discount | null }
 export type CartTotals = { subtotal_cents: number; discount_cents: number; tax_cents: number; total_cents: number }
 export type CashMovement = { id: string; shift_id: string; kind: string; amount_cents: number; reason: string | null; created_by: string; created_at: number }
-export type Category = { id: string; store_id: string; name: string; parent_id: string | null; updated_at: number; version: number; deleted: boolean }
-export type CheckoutRequest = { sale_id: string; shift_id: string | null; lines: CartLine[]; payments: PaymentInput[] }
+export type Category = { id: string; store_id: string; name: string; parent_id: string | null; icon: string | null; description: string | null; updated_at: number; version: number; deleted: boolean }
+/**
+ * A category alongside how many active products currently reference it —
+ * what the Categories admin page needs in one query.
+ */
+export type CategoryWithCount = { id: string; store_id: string; name: string; parent_id: string | null; icon: string | null; description: string | null; product_count: number }
+export type CheckoutRequest = { sale_id: string; shift_id: string | null; customer_id: string | null; lines: CartLine[]; payments: PaymentInput[] }
+export type CreatePurchaseOrderInput = { store_id: string; supplier_id: string; reference: string; lines: NewPurchaseOrderLine[]; created_by: string | null }
+export type Customer = { id: string; store_id: string; name: string; phone: string | null; email: string | null; loyalty_points: number; notes: string | null; updated_at: number; version: number; deleted: boolean }
+/**
+ * A customer alongside the order history the Customers list shows —
+ * order count and lifetime spend on completed sales.
+ */
+export type CustomerWithStats = { id: string; store_id: string; name: string; phone: string | null; email: string | null; loyalty_points: number; order_count: number; total_spent_cents: number }
+export type DailySales = { day: string; orders: number; total_cents: number }
 /**
  * A discount applied to a line or a sale, expressed either as a percentage
  * (basis points, e.g. 1000 = 10%) or a fixed amount off.
@@ -313,22 +588,62 @@ export type CheckoutRequest = { sale_id: string; shift_id: string | null; lines:
 export type Discount = { kind: "Percentage"; value: number } | { kind: "Fixed"; value: Money }
 export type HealthStatus = { db_connected: boolean }
 /**
+ * Store-wide inventory counters for the stat tiles atop the Inventory page.
+ */
+export type InventorySummary = { total_products: number; low_stock: number; out_of_stock: number; stock_value_cents: number }
+/**
  * An exact monetary amount, stored as integer minor units (cents).
  * Never represent money as a float anywhere in the system.
  */
 export type Money = number
+export type MonthlySales = { month: string; total_cents: number }
+export type NewPurchaseOrderLine = { variant_id: string; qty: number; unit_cost_cents: number }
+/**
+ * Everything the Order Detail page needs: the sale header (with resolved
+ * names) plus its priced lines and recorded payments.
+ */
+export type OrderDetail = { sale: Sale; customer_name: string | null; cashier_name: string; lines: OrderLine[]; payments: Payment[] }
+export type OrderLine = { product_name: string; sku: string; qty: number; unit_price_cents: number; line_total_cents: number }
+/**
+ * A denormalized row for the Orders list: sale header plus the names and
+ * item count the table renders, without per-row follow-up queries.
+ */
+export type OrderSummary = { id: string; customer_name: string | null; item_count: number; total_cents: number; status: string; created_at: number }
 export type Payment = { id: string; sale_id: string; method: string; amount_cents: number; created_at: number }
 export type PaymentInput = { method: string; amount_cents: number }
+export type PaymentMethodBreakdown = { method: string; payment_count: number; amount_cents: number }
 export type Price = { id: string; variant_id: string; store_id: string; price_cents: number; currency: string; effective_from: number }
-export type Product = { id: string; store_id: string; category_id: string | null; name: string; description: string | null; tax_rate_id: string | null; updated_at: number; version: number; deleted: boolean }
+export type Product = { id: string; store_id: string; category_id: string | null; name: string; description: string | null; tax_rate_id: string | null; supplier_id: string | null; active: boolean; image_path: string | null; updated_at: number; version: number; deleted: boolean }
+/**
+ * A denormalized row for the Products admin table: everything the list page
+ * renders in one query, without a client-side join across products/variants.
+ */
+export type ProductAdminRow = { product_id: string; variant_id: string; name: string; sku: string; category_name: string | null; price_cents: number | null; qty_on_hand: number; active: boolean }
+/**
+ * Everything the product edit form needs to prefill, in one query —
+ * the product, its (sole) variant, current price, current stock, and
+ * barcode, without a client-side join across four tables.
+ */
+export type ProductEditDetail = { product_id: string; variant_id: string; name: string; description: string | null; category_id: string | null; supplier_id: string | null; tax_rate_id: string | null; image_path: string | null; sku: string; barcode: string | null; cost_cents: number; price_cents: number; low_stock_threshold: number; qty_on_hand: number }
 /**
  * A denormalized row for catalog search / barcode lookup: everything the
  * register screen needs to add a line to the cart in one query.
  */
 export type ProductSearchResult = { variant_id: string; product_id: string; product_name: string; sku: string; price_cents: number | null; category_name: string | null; qty_on_hand: number }
-export type ProductVariant = { id: string; product_id: string; sku: string; name: string; updated_at: number; version: number; deleted: boolean }
+export type ProductVariant = { id: string; product_id: string; sku: string; name: string; cost_cents: number; low_stock_threshold: number; updated_at: number; version: number; deleted: boolean }
+export type PurchaseOrder = { id: string; store_id: string; supplier_id: string; reference: string; status: string; total_cents: number; created_by: string | null; created_at: number; received_at: number | null }
+export type PurchaseOrderDetail = { order: PurchaseOrder; supplier_name: string; lines: PurchaseOrderLineDetail[] }
+/**
+ * A purchase order line joined with the product/variant it's for, so the
+ * detail view and the receiving flow don't need extra round trips.
+ */
+export type PurchaseOrderLineDetail = { id: string; variant_id: string; product_name: string; sku: string; qty: number; unit_cost_cents: number; line_total_cents: number }
+/**
+ * A denormalized row for the Purchase Orders list.
+ */
+export type PurchaseOrderSummary = { id: string; reference: string; supplier_name: string; item_count: number; total_cents: number; status: string; created_at: number }
 export type Role = { id: string; name: string; permissions: string[] }
-export type Sale = { id: string; store_id: string; terminal_id: string; shift_id: string | null; cashier_id: string; subtotal_cents: number; discount_cents: number; tax_cents: number; total_cents: number; status: string; created_at: number }
+export type Sale = { id: string; store_id: string; terminal_id: string; shift_id: string | null; cashier_id: string; customer_id: string | null; subtotal_cents: number; discount_cents: number; tax_cents: number; total_cents: number; status: string; created_at: number }
 export type SaleLine = { id: string; sale_id: string; variant_id: string; qty: number; unit_price_cents: number; discount_cents: number; tax_cents: number; line_total_cents: number }
 /**
  * The full result of a checkout: the sale header, its lines, the recorded
@@ -336,17 +651,25 @@ export type SaleLine = { id: string; sale_id: string; variant_id: string; qty: n
  * receipt without another round trip.
  */
 export type SaleReceipt = { sale: Sale; lines: SaleLine[]; payments: Payment[]; change_due_cents: number }
+export type SalesReport = { summary: SalesSummary; payment_methods: PaymentMethodBreakdown[]; top_products: TopProduct[]; daily_sales: DailySales[] }
+export type SalesSummary = { sales_cents: number; profit_cents: number; orders: number; avg_order_cents: number }
 export type SessionInfo = { user: User; role: Role; store_id: string; terminal_id: string }
 export type Shift = { id: string; store_id: string; terminal_id: string; opened_by: string; closed_by: string | null; opening_float_cents: number; expected_cash_cents: number | null; counted_cash_cents: number | null; variance_cents: number | null; opened_at: number; closed_at: number | null }
 /**
  * A denormalized row for the inventory screen: current on-hand quantity
  * alongside the product/variant names it belongs to.
  */
-export type StockLevel = { variant_id: string; product_name: string; sku: string; qty_on_hand: number; updated_at: number }
+export type StockLevel = { variant_id: string; product_name: string; sku: string; category_name: string | null; qty_on_hand: number; low_stock_threshold: number; cost_cents: number; updated_at: number }
 export type StockMovement = { id: string; store_id: string; variant_id: string; qty_delta: number; reason: string; reference_id: string | null; created_at: number; created_by: string | null }
 export type Store = { id: string; name: string; timezone: string; updated_at: number; version: number; deleted: boolean }
+export type Supplier = { id: string; store_id: string; name: string; contact_name: string | null; phone: string | null; email: string | null; address: string | null; updated_at: number; version: number; deleted: boolean }
+/**
+ * A supplier alongside how many active products source from it.
+ */
+export type SupplierWithCount = { id: string; store_id: string; name: string; contact_name: string | null; phone: string | null; email: string | null; address: string | null; product_count: number }
 export type TaxRate = { id: string; store_id: string; name: string; rate_bps: number; updated_at: number; version: number; deleted: boolean }
-export type User = { id: string; store_id: string; display_name: string; role_id: string; active: boolean; updated_at: number; version: number; deleted: boolean }
+export type TopProduct = { product_name: string; qty_sold: number; revenue_cents: number }
+export type User = { id: string; store_id: string; display_name: string; role_id: string; active: boolean; email: string | null; phone: string | null; username: string | null; employee_code: string | null; hire_date: number | null; manager_id: string | null; updated_at: number; version: number; deleted: boolean }
 
 /** tauri-specta globals **/
 
