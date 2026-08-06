@@ -1,6 +1,12 @@
 pub mod auth;
 pub mod catalog;
 pub mod checkout;
+pub mod customers;
 pub mod inventory;
+pub mod media;
+pub mod orders;
+pub mod purchases;
+pub mod reports;
 pub mod shifts;
+pub mod suppliers;
 pub mod system;

@@ -10,6 +10,7 @@ pub struct NewSale<'a> {
     pub terminal_id: &'a str,
     pub shift_id: Option<&'a str>,
     pub cashier_id: &'a str,
+    pub customer_id: Option<&'a str>,
     pub subtotal_cents: i64,
     pub discount_cents: i64,
     pub tax_cents: i64,
@@ -34,7 +35,7 @@ pub struct NewPayment<'a> {
 /// idempotent: a retried submit with the same id is a no-op, not a double sale.
 pub async fn find_by_id(pool: &DbPool, sale_id: &str) -> Result<Option<Sale>, sqlx::Error> {
     sqlx::query_as::<_, Sale>(
-        "SELECT id, store_id, terminal_id, shift_id, cashier_id, subtotal_cents,
+        "SELECT id, store_id, terminal_id, shift_id, cashier_id, customer_id, subtotal_cents,
                 discount_cents, tax_cents, total_cents, status, created_at
          FROM sales WHERE id = ?",
     )
@@ -50,15 +51,16 @@ pub async fn insert_sale(
     let created_at = now_millis();
 
     sqlx::query(
-        "INSERT INTO sales (id, store_id, terminal_id, shift_id, cashier_id,
+        "INSERT INTO sales (id, store_id, terminal_id, shift_id, cashier_id, customer_id,
                              subtotal_cents, discount_cents, tax_cents, total_cents, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(new.id)
     .bind(new.store_id)
     .bind(new.terminal_id)
     .bind(new.shift_id)
     .bind(new.cashier_id)
+    .bind(new.customer_id)
     .bind(new.subtotal_cents)
     .bind(new.discount_cents)
     .bind(new.tax_cents)
@@ -73,6 +75,7 @@ pub async fn insert_sale(
         terminal_id: new.terminal_id.to_string(),
         shift_id: new.shift_id.map(str::to_string),
         cashier_id: new.cashier_id.to_string(),
+        customer_id: new.customer_id.map(str::to_string),
         subtotal_cents: new.subtotal_cents,
         discount_cents: new.discount_cents,
         tax_cents: new.tax_cents,

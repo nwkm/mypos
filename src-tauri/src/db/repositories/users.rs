@@ -13,6 +13,12 @@ pub struct UserAuthRow {
     pub display_name: String,
     pub role_id: String,
     pub active: bool,
+    pub email: Option<String>,
+    pub phone: Option<String>,
+    pub username: Option<String>,
+    pub employee_code: Option<String>,
+    pub hire_date: Option<i64>,
+    pub manager_id: Option<String>,
     pub updated_at: i64,
     pub version: i64,
     pub deleted: bool,
@@ -29,6 +35,12 @@ impl UserAuthRow {
             display_name: self.display_name.clone(),
             role_id: self.role_id.clone(),
             active: self.active,
+            email: self.email.clone(),
+            phone: self.phone.clone(),
+            username: self.username.clone(),
+            employee_code: self.employee_code.clone(),
+            hire_date: self.hire_date,
+            manager_id: self.manager_id.clone(),
             updated_at: self.updated_at,
             version: self.version,
             deleted: self.deleted,
@@ -37,7 +49,8 @@ impl UserAuthRow {
 }
 
 const AUTH_ROW_COLUMNS: &str =
-    "id, store_id, display_name, role_id, active, updated_at, version, deleted,
+    "id, store_id, display_name, role_id, active, email, phone, username, employee_code,
+     hire_date, manager_id, updated_at, version, deleted,
      pin_hash, failed_pin_attempts, locked_until";
 
 /// Every active, unlocked-or-expired-lock user in a store — the candidate
@@ -88,12 +101,23 @@ pub async fn reset_failed_attempts(pool: &DbPool, user_id: &str) -> Result<(), s
 
 pub async fn list(pool: &DbPool, store_id: &str) -> Result<Vec<User>, sqlx::Error> {
     sqlx::query_as::<_, User>(
-        "SELECT id, store_id, display_name, role_id, active, updated_at, version, deleted
+        "SELECT id, store_id, display_name, role_id, active, email, phone, username,
+                employee_code, hire_date, manager_id, updated_at, version, deleted
          FROM users WHERE store_id = ? AND deleted = 0 ORDER BY display_name",
     )
     .bind(store_id)
     .fetch_all(pool)
     .await
+}
+
+#[derive(Default)]
+pub struct NewUserProfile<'a> {
+    pub email: Option<&'a str>,
+    pub phone: Option<&'a str>,
+    pub username: Option<&'a str>,
+    pub employee_code: Option<&'a str>,
+    pub hire_date: Option<i64>,
+    pub manager_id: Option<&'a str>,
 }
 
 pub async fn create_user(
@@ -102,20 +126,28 @@ pub async fn create_user(
     display_name: &str,
     pin: &str,
     role_id: &str,
+    profile: NewUserProfile<'_>,
 ) -> Result<User, sqlx::Error> {
     let id = Uuid::now_v7().to_string();
     let updated_at = now_millis();
     let pin_hash = hash_pin(pin).expect("argon2 hashing failed");
 
     sqlx::query(
-        "INSERT INTO users (id, store_id, display_name, pin_hash, role_id, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO users (id, store_id, display_name, pin_hash, role_id,
+                             email, phone, username, employee_code, hire_date, manager_id, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(store_id)
     .bind(display_name)
     .bind(&pin_hash)
     .bind(role_id)
+    .bind(profile.email)
+    .bind(profile.phone)
+    .bind(profile.username)
+    .bind(profile.employee_code)
+    .bind(profile.hire_date)
+    .bind(profile.manager_id)
     .bind(updated_at)
     .execute(pool)
     .await?;
@@ -126,10 +158,26 @@ pub async fn create_user(
         display_name: display_name.to_string(),
         role_id: role_id.to_string(),
         active: true,
+        email: profile.email.map(str::to_string),
+        phone: profile.phone.map(str::to_string),
+        username: profile.username.map(str::to_string),
+        employee_code: profile.employee_code.map(str::to_string),
+        hire_date: profile.hire_date,
+        manager_id: profile.manager_id.map(str::to_string),
         updated_at,
         version: 1,
         deleted: false,
     })
+}
+
+pub async fn set_active(pool: &DbPool, user_id: &str, active: bool) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE users SET active = ?, updated_at = ? WHERE id = ?")
+        .bind(active)
+        .bind(now_millis())
+        .bind(user_id)
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 /// Provisions a first "Admin" account (PIN `1234`) the very first time a
@@ -145,7 +193,15 @@ pub async fn ensure_default_admin(pool: &DbPool, store_id: &str) -> Result<(), s
     }
 
     let admin_role = roles::get_or_create(pool, "admin", roles::ADMIN_PERMISSIONS).await?;
-    create_user(pool, store_id, "Admin", "1234", &admin_role.id).await?;
+    create_user(
+        pool,
+        store_id,
+        "Admin",
+        "1234",
+        &admin_role.id,
+        NewUserProfile::default(),
+    )
+    .await?;
     Ok(())
 }
 
@@ -158,7 +214,8 @@ pub async fn get_or_create_default_cashier(
     store_id: &str,
 ) -> Result<User, sqlx::Error> {
     if let Some(user) = sqlx::query_as::<_, User>(
-        "SELECT id, store_id, display_name, role_id, active, updated_at, version, deleted
+        "SELECT id, store_id, display_name, role_id, active, email, phone, username,
+                employee_code, hire_date, manager_id, updated_at, version, deleted
          FROM users WHERE store_id = ? AND deleted = 0 ORDER BY updated_at LIMIT 1",
     )
     .bind(store_id)
@@ -175,6 +232,7 @@ pub async fn get_or_create_default_cashier(
         "Cashier",
         &Uuid::now_v7().to_string(),
         &role.id,
+        NewUserProfile::default(),
     )
     .await
 }

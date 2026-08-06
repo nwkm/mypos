@@ -1,4 +1,4 @@
-use crate::db::models::{StockLevel, StockMovement};
+use crate::db::models::{InventorySummary, StockLevel, StockMovement};
 use crate::db::time::now_millis;
 use crate::db::DbPool;
 use sqlx::{Sqlite, Transaction};
@@ -76,10 +76,14 @@ pub async fn list_levels(pool: &DbPool, store_id: &str) -> Result<Vec<StockLevel
             v.id AS variant_id,
             p.name AS product_name,
             v.sku AS sku,
+            c.name AS category_name,
             COALESCE(sl.qty_on_hand, 0) AS qty_on_hand,
+            v.low_stock_threshold AS low_stock_threshold,
+            v.cost_cents AS cost_cents,
             COALESCE(sl.updated_at, v.updated_at) AS updated_at
          FROM product_variants v
          JOIN products p ON p.id = v.product_id
+         LEFT JOIN categories c ON c.id = p.category_id
          LEFT JOIN stock_levels sl ON sl.variant_id = v.id AND sl.store_id = ?
          WHERE p.store_id = ? AND v.deleted = 0 AND p.deleted = 0
          ORDER BY p.name, v.sku",
@@ -88,6 +92,36 @@ pub async fn list_levels(pool: &DbPool, store_id: &str) -> Result<Vec<StockLevel
     .bind(store_id)
     .fetch_all(pool)
     .await
+}
+
+/// Store-wide counters for the Inventory page's stat tiles: total tracked
+/// products, how many are at/below their low-stock threshold, how many are
+/// fully out of stock, and the total on-hand value at cost.
+pub async fn summary(pool: &DbPool, store_id: &str) -> Result<InventorySummary, sqlx::Error> {
+    let row: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT
+            COUNT(*) AS total_products,
+            COALESCE(SUM(CASE WHEN COALESCE(sl.qty_on_hand, 0) > 0
+                               AND COALESCE(sl.qty_on_hand, 0) <= v.low_stock_threshold
+                          THEN 1 ELSE 0 END), 0) AS low_stock,
+            COALESCE(SUM(CASE WHEN COALESCE(sl.qty_on_hand, 0) = 0 THEN 1 ELSE 0 END), 0) AS out_of_stock,
+            COALESCE(SUM(COALESCE(sl.qty_on_hand, 0) * v.cost_cents), 0) AS stock_value_cents
+         FROM product_variants v
+         JOIN products p ON p.id = v.product_id
+         LEFT JOIN stock_levels sl ON sl.variant_id = v.id AND sl.store_id = ?
+         WHERE p.store_id = ? AND v.deleted = 0 AND p.deleted = 0",
+    )
+    .bind(store_id)
+    .bind(store_id)
+    .fetch_one(pool)
+    .await?;
+
+    Ok(InventorySummary {
+        total_products: row.0,
+        low_stock: row.1,
+        out_of_stock: row.2,
+        stock_value_cents: row.3,
+    })
 }
 
 /// The ledger history for a single variant, most recent first.

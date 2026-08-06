@@ -23,6 +23,7 @@ pub async fn quote_cart(
 pub struct CheckoutRequest {
     pub sale_id: String,
     pub shift_id: Option<String>,
+    pub customer_id: Option<String>,
     pub lines: Vec<CartLine>,
     pub payments: Vec<PaymentInput>,
 }
@@ -51,6 +52,7 @@ pub async fn checkout_sale(
             terminal_id: session.terminal_id,
             shift_id: request.shift_id,
             cashier_id: session.user.id,
+            customer_id: request.customer_id,
             lines: request.lines,
             payments: request.payments,
         },

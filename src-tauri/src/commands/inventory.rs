@@ -1,4 +1,4 @@
-use crate::db::models::{StockLevel, StockMovement};
+use crate::db::models::{InventorySummary, StockLevel, StockMovement};
 use crate::db::repositories::inventory;
 use crate::services::inventory_service;
 use crate::session::require_permission;
@@ -14,6 +14,17 @@ pub async fn list_stock_levels(
     store_id: String,
 ) -> Result<Vec<StockLevel>, String> {
     inventory::list_levels(&state.db, &store_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn inventory_summary(
+    state: State<'_, AppState>,
+    store_id: String,
+) -> Result<InventorySummary, String> {
+    inventory::summary(&state.db, &store_id)
         .await
         .map_err(|e| e.to_string())
 }

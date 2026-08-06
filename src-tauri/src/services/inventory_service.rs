@@ -43,9 +43,19 @@ async fn current_level(
 ) -> Result<StockLevel, sqlx::Error> {
     // list_levels is store-wide; a single-variant fetch keeps this cheap.
     let qty = inventory::get_stock_level(pool, store_id, variant_id).await?;
-    let (product_name, sku, updated_at): (String, String, i64) = sqlx::query_as(
-        "SELECT p.name, v.sku, v.updated_at FROM product_variants v
-         JOIN products p ON p.id = v.product_id WHERE v.id = ?",
+    let (product_name, sku, category_name, low_stock_threshold, cost_cents, updated_at): (
+        String,
+        String,
+        Option<String>,
+        i64,
+        i64,
+        i64,
+    ) = sqlx::query_as(
+        "SELECT p.name, v.sku, c.name, v.low_stock_threshold, v.cost_cents, v.updated_at
+         FROM product_variants v
+         JOIN products p ON p.id = v.product_id
+         LEFT JOIN categories c ON c.id = p.category_id
+         WHERE v.id = ?",
     )
     .bind(variant_id)
     .fetch_one(pool)
@@ -55,7 +65,10 @@ async fn current_level(
         variant_id: variant_id.to_string(),
         product_name,
         sku,
+        category_name,
         qty_on_hand: qty,
+        low_stock_threshold,
+        cost_cents,
         updated_at,
     })
 }

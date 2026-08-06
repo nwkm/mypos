@@ -111,6 +111,7 @@ pub async fn list_users(state: State<'_, AppState>) -> Result<Vec<User>, String>
 }
 
 /// Provisions a new login-able account. Admin-only (`users.manage`).
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 #[specta::specta]
 pub async fn create_user(
@@ -118,9 +119,42 @@ pub async fn create_user(
     display_name: String,
     pin: String,
     role_id: String,
+    email: Option<String>,
+    phone: Option<String>,
+    username: Option<String>,
+    employee_code: Option<String>,
+    hire_date: Option<i64>,
+    manager_id: Option<String>,
 ) -> Result<User, String> {
     let session = require_permission(&state, MANAGE_USERS)?;
-    users::create_user(&state.db, &session.store_id, &display_name, &pin, &role_id)
+    users::create_user(
+        &state.db,
+        &session.store_id,
+        &display_name,
+        &pin,
+        &role_id,
+        users::NewUserProfile {
+            email: email.as_deref(),
+            phone: phone.as_deref(),
+            username: username.as_deref(),
+            employee_code: employee_code.as_deref(),
+            hire_date,
+            manager_id: manager_id.as_deref(),
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_user_active(
+    state: State<'_, AppState>,
+    user_id: String,
+    active: bool,
+) -> Result<(), String> {
+    require_permission(&state, MANAGE_USERS)?;
+    users::set_active(&state.db, &user_id, active)
         .await
         .map_err(|e| e.to_string())
 }

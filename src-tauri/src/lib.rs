@@ -23,19 +23,28 @@ pub fn run() {
         commands::catalog::get_default_store,
         commands::catalog::list_categories,
         commands::catalog::create_category,
+        commands::catalog::update_category,
+        commands::catalog::list_categories_with_counts,
         commands::catalog::list_tax_rates,
         commands::catalog::create_tax_rate,
         commands::catalog::list_products,
+        commands::catalog::list_products_admin,
         commands::catalog::create_product,
+        commands::catalog::update_product,
+        commands::catalog::update_variant,
+        commands::catalog::set_product_active,
         commands::catalog::create_variant,
         commands::catalog::add_barcode,
+        commands::catalog::set_barcode,
         commands::catalog::set_price,
         commands::catalog::search_products,
         commands::catalog::browse_catalog,
         commands::catalog::find_by_barcode,
+        commands::catalog::get_product_edit_detail,
         commands::checkout::quote_cart,
         commands::checkout::checkout_sale,
         commands::inventory::list_stock_levels,
+        commands::inventory::inventory_summary,
         commands::inventory::list_stock_movements,
         commands::inventory::receive_stock,
         commands::inventory::adjust_stock,
@@ -47,11 +56,31 @@ pub fn run() {
         commands::auth::list_roles,
         commands::auth::list_users,
         commands::auth::create_user,
+        commands::auth::set_user_active,
         commands::shifts::get_open_shift,
         commands::shifts::open_shift,
         commands::shifts::close_shift,
         commands::shifts::pay_in,
         commands::shifts::pay_out,
+        commands::customers::list_customers,
+        commands::customers::get_customer,
+        commands::customers::create_customer,
+        commands::customers::update_customer,
+        commands::customers::delete_customer,
+        commands::suppliers::list_suppliers,
+        commands::suppliers::create_supplier,
+        commands::suppliers::update_supplier,
+        commands::suppliers::delete_supplier,
+        commands::purchases::list_purchase_orders,
+        commands::purchases::get_purchase_order,
+        commands::purchases::create_purchase_order,
+        commands::purchases::receive_purchase_order,
+        commands::orders::list_orders,
+        commands::orders::get_order_detail,
+        commands::orders::refund_order,
+        commands::reports::sales_report,
+        commands::reports::analytics_report,
+        commands::media::save_product_image,
     ]);
 
     #[cfg(debug_assertions)]
@@ -85,6 +114,10 @@ pub fn run() {
                 let pool = db::connect(&db_path, &key)
                     .await
                     .expect("failed to open database");
+
+                db::repositories::roles::seed_defaults(&pool)
+                    .await
+                    .expect("failed to seed default roles");
 
                 handle.manage(AppState {
                     db: pool,

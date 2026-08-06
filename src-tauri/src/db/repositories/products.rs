@@ -1,4 +1,7 @@
-use crate::db::models::{Barcode, Price, Product, ProductSearchResult, ProductVariant};
+use crate::db::models::{
+    Barcode, Price, Product, ProductAdminRow, ProductEditDetail, ProductSearchResult,
+    ProductVariant,
+};
 use crate::db::time::now_millis;
 use crate::db::DbPool;
 use uuid::Uuid;
@@ -9,6 +12,8 @@ pub struct NewProduct<'a> {
     pub name: &'a str,
     pub description: Option<&'a str>,
     pub tax_rate_id: Option<&'a str>,
+    pub supplier_id: Option<&'a str>,
+    pub image_path: Option<&'a str>,
 }
 
 pub async fn create_product(pool: &DbPool, new: NewProduct<'_>) -> Result<Product, sqlx::Error> {
@@ -16,8 +21,9 @@ pub async fn create_product(pool: &DbPool, new: NewProduct<'_>) -> Result<Produc
     let updated_at = now_millis();
 
     sqlx::query(
-        "INSERT INTO products (id, store_id, category_id, name, description, tax_rate_id, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO products (id, store_id, category_id, name, description, tax_rate_id,
+                                supplier_id, image_path, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(new.store_id)
@@ -25,6 +31,8 @@ pub async fn create_product(pool: &DbPool, new: NewProduct<'_>) -> Result<Produc
     .bind(new.name)
     .bind(new.description)
     .bind(new.tax_rate_id)
+    .bind(new.supplier_id)
+    .bind(new.image_path)
     .bind(updated_at)
     .execute(pool)
     .await?;
@@ -36,6 +44,9 @@ pub async fn create_product(pool: &DbPool, new: NewProduct<'_>) -> Result<Produc
         name: new.name.to_string(),
         description: new.description.map(str::to_string),
         tax_rate_id: new.tax_rate_id.map(str::to_string),
+        supplier_id: new.supplier_id.map(str::to_string),
+        active: true,
+        image_path: new.image_path.map(str::to_string),
         updated_at,
         version: 1,
         deleted: false,
@@ -44,7 +55,8 @@ pub async fn create_product(pool: &DbPool, new: NewProduct<'_>) -> Result<Produc
 
 pub async fn list_products(pool: &DbPool, store_id: &str) -> Result<Vec<Product>, sqlx::Error> {
     sqlx::query_as::<_, Product>(
-        "SELECT id, store_id, category_id, name, description, tax_rate_id, updated_at, version, deleted
+        "SELECT id, store_id, category_id, name, description, tax_rate_id,
+                supplier_id, active, image_path, updated_at, version, deleted
          FROM products WHERE store_id = ? AND deleted = 0 ORDER BY name",
     )
     .bind(store_id)
@@ -52,11 +64,244 @@ pub async fn list_products(pool: &DbPool, store_id: &str) -> Result<Vec<Product>
     .await
 }
 
+#[derive(Debug, Default)]
+pub struct ProductFilter<'a> {
+    pub query: Option<&'a str>,
+    pub category_id: Option<&'a str>,
+}
+
+/// The row the Products admin table renders: name/sku/category/price/stock/
+/// status in one query, filtered by an optional name/sku search and category.
+pub async fn list_admin(
+    pool: &DbPool,
+    store_id: &str,
+    filter: ProductFilter<'_>,
+) -> Result<Vec<ProductAdminRow>, sqlx::Error> {
+    let like = filter.query.map(|q| format!("%{q}%"));
+
+    sqlx::query_as::<_, ProductAdminRow>(
+        "SELECT
+            p.id AS product_id,
+            v.id AS variant_id,
+            p.name AS name,
+            v.sku AS sku,
+            c.name AS category_name,
+            (SELECT price_cents FROM prices
+             WHERE variant_id = v.id AND store_id = ? AND deleted = 0 AND effective_from <= ?
+             ORDER BY effective_from DESC LIMIT 1) AS price_cents,
+            COALESCE(sl.qty_on_hand, 0) AS qty_on_hand,
+            p.active AS active
+         FROM products p
+         JOIN product_variants v ON v.product_id = p.id AND v.deleted = 0
+         LEFT JOIN categories c ON c.id = p.category_id
+         LEFT JOIN stock_levels sl ON sl.variant_id = v.id AND sl.store_id = ?
+         WHERE p.store_id = ? AND p.deleted = 0
+           AND (? IS NULL OR p.category_id = ?)
+           AND (? IS NULL OR p.name LIKE ? OR v.sku LIKE ?)
+         ORDER BY p.name, v.sku",
+    )
+    .bind(store_id)
+    .bind(now_millis())
+    .bind(store_id)
+    .bind(store_id)
+    .bind(filter.category_id)
+    .bind(filter.category_id)
+    .bind(&like)
+    .bind(&like)
+    .bind(&like)
+    .fetch_all(pool)
+    .await
+}
+
+pub struct ProductUpdate<'a> {
+    pub category_id: Option<&'a str>,
+    pub name: &'a str,
+    pub description: Option<&'a str>,
+    pub tax_rate_id: Option<&'a str>,
+    pub supplier_id: Option<&'a str>,
+    pub image_path: Option<&'a str>,
+}
+
+pub async fn update_product(
+    pool: &DbPool,
+    product_id: &str,
+    update: ProductUpdate<'_>,
+) -> Result<Product, sqlx::Error> {
+    sqlx::query(
+        "UPDATE products
+         SET category_id = ?, name = ?, description = ?, tax_rate_id = ?,
+             supplier_id = ?, image_path = ?, updated_at = ?, version = version + 1
+         WHERE id = ?",
+    )
+    .bind(update.category_id)
+    .bind(update.name)
+    .bind(update.description)
+    .bind(update.tax_rate_id)
+    .bind(update.supplier_id)
+    .bind(update.image_path)
+    .bind(now_millis())
+    .bind(product_id)
+    .execute(pool)
+    .await?;
+
+    sqlx::query_as::<_, Product>(
+        "SELECT id, store_id, category_id, name, description, tax_rate_id,
+                supplier_id, active, image_path, updated_at, version, deleted
+         FROM products WHERE id = ?",
+    )
+    .bind(product_id)
+    .fetch_one(pool)
+    .await
+}
+
+/// Everything the product edit form needs to prefill, joined from the
+/// product, its (sole) variant, current price, current stock, and barcode.
+pub async fn get_edit_detail(
+    pool: &DbPool,
+    store_id: &str,
+    product_id: &str,
+) -> Result<Option<ProductEditDetail>, sqlx::Error> {
+    sqlx::query_as::<_, ProductEditDetail>(
+        "SELECT
+            p.id AS product_id,
+            v.id AS variant_id,
+            p.name AS name,
+            p.description AS description,
+            p.category_id AS category_id,
+            p.supplier_id AS supplier_id,
+            p.tax_rate_id AS tax_rate_id,
+            p.image_path AS image_path,
+            v.sku AS sku,
+            (SELECT code FROM barcodes WHERE variant_id = v.id AND deleted = 0 LIMIT 1) AS barcode,
+            v.cost_cents AS cost_cents,
+            COALESCE((SELECT price_cents FROM prices
+             WHERE variant_id = v.id AND store_id = ? AND deleted = 0 AND effective_from <= ?
+             ORDER BY effective_from DESC LIMIT 1), 0) AS price_cents,
+            v.low_stock_threshold AS low_stock_threshold,
+            COALESCE(sl.qty_on_hand, 0) AS qty_on_hand
+         FROM products p
+         JOIN product_variants v ON v.product_id = p.id AND v.deleted = 0
+         LEFT JOIN stock_levels sl ON sl.variant_id = v.id AND sl.store_id = ?
+         WHERE p.id = ? AND p.deleted = 0
+         LIMIT 1",
+    )
+    .bind(store_id)
+    .bind(now_millis())
+    .bind(store_id)
+    .bind(product_id)
+    .fetch_optional(pool)
+    .await
+}
+
+pub struct VariantUpdate<'a> {
+    pub sku: &'a str,
+    pub name: &'a str,
+    pub cost_cents: i64,
+    pub low_stock_threshold: i64,
+}
+
+pub async fn update_variant(
+    pool: &DbPool,
+    variant_id: &str,
+    update: VariantUpdate<'_>,
+) -> Result<ProductVariant, sqlx::Error> {
+    let updated_at = now_millis();
+    let mut tx = pool.begin().await?;
+
+    sqlx::query(
+        "UPDATE product_variants
+         SET sku = ?, name = ?, cost_cents = ?, low_stock_threshold = ?,
+             updated_at = ?, version = version + 1
+         WHERE id = ?",
+    )
+    .bind(update.sku)
+    .bind(update.name)
+    .bind(update.cost_cents)
+    .bind(update.low_stock_threshold)
+    .bind(updated_at)
+    .bind(variant_id)
+    .execute(&mut *tx)
+    .await?;
+
+    let product_id: String =
+        sqlx::query_scalar("SELECT product_id FROM product_variants WHERE id = ?")
+            .bind(variant_id)
+            .fetch_one(&mut *tx)
+            .await?;
+
+    index_variant_for_search(&mut tx, variant_id, &product_id, update.name, update.sku).await?;
+
+    let variant = sqlx::query_as::<_, ProductVariant>(
+        "SELECT id, product_id, sku, name, cost_cents, low_stock_threshold, updated_at, version, deleted
+         FROM product_variants WHERE id = ?",
+    )
+    .bind(variant_id)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(variant)
+}
+
+/// Replaces this variant's barcode: clears any existing rows, then inserts
+/// `code` if given. Used by the product edit form, where the barcode field
+/// is a single optional value rather than an append-only list.
+pub async fn set_barcode(
+    pool: &DbPool,
+    variant_id: &str,
+    code: Option<&str>,
+) -> Result<Option<Barcode>, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+
+    sqlx::query("DELETE FROM barcodes WHERE variant_id = ?")
+        .bind(variant_id)
+        .execute(&mut *tx)
+        .await?;
+
+    let barcode = if let Some(code) = code.filter(|c| !c.is_empty()) {
+        let id = Uuid::now_v7().to_string();
+        sqlx::query("INSERT INTO barcodes (id, variant_id, code, updated_at) VALUES (?, ?, ?, ?)")
+            .bind(&id)
+            .bind(variant_id)
+            .bind(code)
+            .bind(now_millis())
+            .execute(&mut *tx)
+            .await?;
+        Some(Barcode {
+            id,
+            variant_id: variant_id.to_string(),
+            code: code.to_string(),
+        })
+    } else {
+        None
+    };
+
+    tx.commit().await?;
+    Ok(barcode)
+}
+
+pub async fn set_active(pool: &DbPool, product_id: &str, active: bool) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE products SET active = ?, updated_at = ? WHERE id = ?")
+        .bind(active)
+        .bind(now_millis())
+        .bind(product_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub struct NewVariant<'a> {
+    pub sku: &'a str,
+    pub name: &'a str,
+    pub cost_cents: i64,
+    pub low_stock_threshold: i64,
+}
+
 pub async fn create_variant(
     pool: &DbPool,
     product_id: &str,
-    sku: &str,
-    name: &str,
+    new: NewVariant<'_>,
 ) -> Result<ProductVariant, sqlx::Error> {
     let id = Uuid::now_v7().to_string();
     let updated_at = now_millis();
@@ -64,12 +309,15 @@ pub async fn create_variant(
     let mut tx = pool.begin().await?;
 
     sqlx::query(
-        "INSERT INTO product_variants (id, product_id, sku, name, updated_at) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO product_variants (id, product_id, sku, name, cost_cents, low_stock_threshold, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(product_id)
-    .bind(sku)
-    .bind(name)
+    .bind(new.sku)
+    .bind(new.name)
+    .bind(new.cost_cents)
+    .bind(new.low_stock_threshold)
     .bind(updated_at)
     .execute(&mut *tx)
     .await?;
@@ -79,15 +327,17 @@ pub async fn create_variant(
         .fetch_one(&mut *tx)
         .await?;
 
-    index_variant_for_search(&mut tx, &id, product_id, &product_name, sku).await?;
+    index_variant_for_search(&mut tx, &id, product_id, &product_name, new.sku).await?;
 
     tx.commit().await?;
 
     Ok(ProductVariant {
         id,
         product_id: product_id.to_string(),
-        sku: sku.to_string(),
-        name: name.to_string(),
+        sku: new.sku.to_string(),
+        name: new.name.to_string(),
+        cost_cents: new.cost_cents,
+        low_stock_threshold: new.low_stock_threshold,
         updated_at,
         version: 1,
         deleted: false,

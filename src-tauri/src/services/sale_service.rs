@@ -28,6 +28,7 @@ pub struct CheckoutInput {
     pub terminal_id: String,
     pub shift_id: Option<String>,
     pub cashier_id: String,
+    pub customer_id: Option<String>,
     pub lines: Vec<CartLine>,
     pub payments: Vec<PaymentInput>,
 }
@@ -193,6 +194,7 @@ pub async fn checkout(pool: &DbPool, input: CheckoutInput) -> Result<SaleReceipt
             terminal_id: &input.terminal_id,
             shift_id: input.shift_id.as_deref(),
             cashier_id: &input.cashier_id,
+            customer_id: input.customer_id.as_deref(),
             subtotal_cents: subtotal.as_cents(),
             discount_cents: discount_total.as_cents(),
             tax_cents: tax_total.as_cents(),

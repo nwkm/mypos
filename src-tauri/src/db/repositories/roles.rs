@@ -32,6 +32,8 @@ pub const MANAGER_PERMISSIONS: &[&str] = &[
     "reports.view",
     "inventory.adjust",
     "shift.manage",
+    "customers.manage",
+    "purchasing.manage",
 ];
 pub const ADMIN_PERMISSIONS: &[&str] = &[
     "sale.create",
@@ -45,6 +47,8 @@ pub const ADMIN_PERMISSIONS: &[&str] = &[
     "shift.manage",
     "catalog.manage",
     "users.manage",
+    "customers.manage",
+    "purchasing.manage",
 ];
 
 pub async fn get_or_create(
@@ -78,11 +82,52 @@ pub async fn get_or_create(
     })
 }
 
-/// Seeds the standard cashier/manager/admin roles if they don't exist yet.
+/// Creates the role with these permissions if it doesn't exist; if it does,
+/// overwrites its permission set. Used for seeding so that permissions added
+/// to the built-in roles after a dev database was first created still land —
+/// `get_or_create` alone would leave existing rows on their stale JSON.
+async fn upsert(pool: &DbPool, name: &str, permissions: &[&str]) -> Result<Role, sqlx::Error> {
+    let permissions_json = serde_json::to_string(permissions).unwrap();
+
+    if let Some(row) =
+        sqlx::query_as::<_, RoleRow>("SELECT id, name, permissions FROM roles WHERE name = ?")
+            .bind(name)
+            .fetch_optional(pool)
+            .await?
+    {
+        sqlx::query("UPDATE roles SET permissions = ? WHERE id = ?")
+            .bind(&permissions_json)
+            .bind(&row.id)
+            .execute(pool)
+            .await?;
+        return Ok(Role {
+            id: row.id,
+            name: row.name,
+            permissions: permissions.iter().map(|p| p.to_string()).collect(),
+        });
+    }
+
+    let id = Uuid::now_v7().to_string();
+    sqlx::query("INSERT INTO roles (id, name, permissions) VALUES (?, ?, ?)")
+        .bind(&id)
+        .bind(name)
+        .bind(&permissions_json)
+        .execute(pool)
+        .await?;
+
+    Ok(Role {
+        id,
+        name: name.to_string(),
+        permissions: permissions.iter().map(|p| p.to_string()).collect(),
+    })
+}
+
+/// Seeds the standard cashier/manager/admin roles, refreshing their
+/// permission sets if the roles already exist.
 pub async fn seed_defaults(pool: &DbPool) -> Result<(), sqlx::Error> {
-    get_or_create(pool, "cashier", CASHIER_PERMISSIONS).await?;
-    get_or_create(pool, "manager", MANAGER_PERMISSIONS).await?;
-    get_or_create(pool, "admin", ADMIN_PERMISSIONS).await?;
+    upsert(pool, "cashier", CASHIER_PERMISSIONS).await?;
+    upsert(pool, "manager", MANAGER_PERMISSIONS).await?;
+    upsert(pool, "admin", ADMIN_PERMISSIONS).await?;
     Ok(())
 }
 
