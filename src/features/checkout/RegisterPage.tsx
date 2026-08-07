@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Search } from "lucide-react";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { CategorySelect } from "../catalog/CategorySelect";
 import { ProductCard } from "../catalog/ProductCard";
@@ -14,6 +15,7 @@ import { TenderModal } from "./TenderModal";
 import { CurrentSalePanel } from "./CurrentSalePanel";
 import { SaleCompleteModal } from "./SaleCompleteModal";
 import { InvoiceModal } from "./InvoiceModal";
+import { invoiceDataFromReceipt } from "./invoiceData";
 import { toCartLines, useCartQuote, useCheckout } from "./hooks";
 import type { PaymentInput, SaleReceipt } from "../../lib/ipc/bindings";
 
@@ -21,6 +23,7 @@ export function RegisterPage() {
   usePageHeader("Terminal");
   const session = useAuthStore((s) => s.session);
   const [query, setQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [customerId, setCustomerId] = useState<string | null>(null);
   const debouncedQuery = useDebouncedValue(query, 200);
@@ -40,18 +43,62 @@ export function RegisterPage() {
   const quoteQuery = useCartQuote(lines);
   const checkout = useCheckout();
 
-  if (!session) return null;
-
-  const products = isSearching ? (searchQuery.data ?? []) : (browseQuery.data ?? []);
-
-  async function handleBarcodeEnter() {
-    if (!session || !query.trim()) return;
-    const hit = await catalogApi.findByBarcode(session.store_id, query.trim());
+  async function lookupBarcode(code: string) {
+    if (!session || !code.trim()) return;
+    const hit = await catalogApi.findByBarcode(session.store_id, code.trim());
     if (hit) {
       addItem(hit);
       setQuery("");
     }
   }
+
+  function handleBarcodeEnter() {
+    return lookupBarcode(query);
+  }
+
+  const modalOpen = showTender || receipt !== null;
+
+  useEffect(() => {
+    if (modalOpen) return;
+
+    const SCAN_IDLE_MS = 80;
+    let buffer = "";
+    let lastKeyAt = 0;
+
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      const isSearchInput = target?.tagName === "INPUT" && target === searchInputRef.current;
+      const isOtherEditable =
+        !isSearchInput &&
+        (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable);
+      if (isSearchInput || isOtherEditable) return;
+
+      const now = performance.now();
+      if (now - lastKeyAt > SCAN_IDLE_MS) buffer = "";
+      lastKeyAt = now;
+
+      if (e.key === "Enter" || e.key === "Tab") {
+        if (buffer.trim()) {
+          e.preventDefault();
+          const code = buffer;
+          buffer = "";
+          void lookupBarcode(code);
+        }
+        return;
+      }
+
+      if (e.key.length === 1) {
+        buffer += e.key;
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [modalOpen, session?.store_id]);
+
+  if (!session) return null;
+
+  const products = isSearching ? (searchQuery.data ?? []) : (browseQuery.data ?? []);
 
   async function handleTenderConfirm(payments: PaymentInput[]) {
     const result = await checkout.mutateAsync({
@@ -78,16 +125,26 @@ export function RegisterPage() {
       <ShiftBar />
 
       <div className="flex gap-3">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleBarcodeEnter();
-          }}
-          placeholder="Search / scan barcode (press Enter)…"
-          className="h-9 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-          autoFocus
-        />
+        <div className="relative flex-1">
+          <Search
+            size={16}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+          />
+          <input
+            ref={searchInputRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === "Tab") {
+                if (e.key === "Tab") e.preventDefault();
+                handleBarcodeEnter();
+              }
+            }}
+            placeholder="Search / scan barcode (press Enter)…"
+            className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            autoFocus
+          />
+        </div>
         <CategorySelect storeId={session.store_id} value={categoryId} onChange={setCategoryId} />
       </div>
 
@@ -137,10 +194,13 @@ export function RegisterPage() {
 
       {receipt && showInvoice && (
         <InvoiceModal
-          receipt={receipt}
-          lines={soldLines}
+          data={invoiceDataFromReceipt(
+            receipt,
+            soldLines,
+            customersQuery.data?.find((c) => c.id === customerId)?.name ?? "Walk-in Customer",
+            session.user.display_name,
+          )}
           storeName={storeQuery.data?.name}
-          cashierName={session.user.display_name}
           onClose={() => setShowInvoice(false)}
         />
       )}

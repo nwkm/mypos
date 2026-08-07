@@ -1,3 +1,4 @@
+import { ShoppingCart } from "lucide-react";
 import type { CartTotals, CustomerWithStats } from "../../lib/ipc/bindings";
 import type { CartLineItem } from "../../stores/cartStore";
 
@@ -27,9 +28,12 @@ export function CurrentSalePanel({
   onCustomerChange?: (customerId: string | null) => void;
 }) {
   return (
-    <aside className="flex h-full flex-col rounded-lg border border-slate-200 bg-white shadow-sm">
+    <aside className="flex h-full min-h-0 flex-col rounded-lg border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-        <h2 className="text-lg font-semibold text-slate-900">Current Sale</h2>
+        <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+          <ShoppingCart size={18} />
+          Current Sale
+        </h2>
         <button
           onClick={clear}
           disabled={lines.length === 0}
