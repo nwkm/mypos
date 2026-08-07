@@ -43,6 +43,39 @@ export function useCreateEmployee() {
   });
 }
 
+export interface UpdateEmployeeInput {
+  userId: string;
+  displayName: string;
+  roleId: string;
+  email: string | null;
+  phone: string | null;
+  username: string | null;
+  employeeCode: string | null;
+  hireDate: number | null;
+  managerId: string | null;
+}
+
+export function useUpdateEmployee() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateEmployeeInput) =>
+      unwrap(
+        commands.updateUser(
+          input.userId,
+          input.displayName,
+          input.roleId,
+          input.email,
+          input.phone,
+          input.username,
+          input.employeeCode,
+          input.hireDate,
+          input.managerId,
+        ),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["employees"] }),
+  });
+}
+
 export function useSetEmployeeActive() {
   const queryClient = useQueryClient();
   return useMutation({

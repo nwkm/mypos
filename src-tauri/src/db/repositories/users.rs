@@ -170,6 +170,53 @@ pub async fn create_user(
     })
 }
 
+pub struct UserProfileUpdate<'a> {
+    pub display_name: &'a str,
+    pub role_id: &'a str,
+    pub email: Option<&'a str>,
+    pub phone: Option<&'a str>,
+    pub username: Option<&'a str>,
+    pub employee_code: Option<&'a str>,
+    pub hire_date: Option<i64>,
+    pub manager_id: Option<&'a str>,
+}
+
+pub async fn update_profile(
+    pool: &DbPool,
+    user_id: &str,
+    update: UserProfileUpdate<'_>,
+) -> Result<User, sqlx::Error> {
+    let updated_at = now_millis();
+    sqlx::query(
+        "UPDATE users
+         SET display_name = ?, role_id = ?, email = ?, phone = ?, username = ?,
+             employee_code = ?, hire_date = ?, manager_id = ?,
+             updated_at = ?, version = version + 1
+         WHERE id = ?",
+    )
+    .bind(update.display_name)
+    .bind(update.role_id)
+    .bind(update.email)
+    .bind(update.phone)
+    .bind(update.username)
+    .bind(update.employee_code)
+    .bind(update.hire_date)
+    .bind(update.manager_id)
+    .bind(updated_at)
+    .bind(user_id)
+    .execute(pool)
+    .await?;
+
+    sqlx::query_as::<_, User>(
+        "SELECT id, store_id, display_name, role_id, active, email, phone, username,
+                employee_code, hire_date, manager_id, updated_at, version, deleted
+         FROM users WHERE id = ?",
+    )
+    .bind(user_id)
+    .fetch_one(pool)
+    .await
+}
+
 pub async fn set_active(pool: &DbPool, user_id: &str, active: bool) -> Result<(), sqlx::Error> {
     sqlx::query("UPDATE users SET active = ?, updated_at = ? WHERE id = ?")
         .bind(active)

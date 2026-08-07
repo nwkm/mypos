@@ -102,29 +102,54 @@ export function EmployeesPage() {
             },
             {
               header: "Role",
-              render: (u) => (
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-                  {roleById.get(u.role_id) ?? u.role_id}
-                </span>
-              ),
+              render: (u) => {
+                const roleName = roleById.get(u.role_id) ?? u.role_id;
+                const isAdmin = roleName.toLowerCase() === "admin";
+                return (
+                  <span
+                    className={
+                      isAdmin
+                        ? "rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-700"
+                        : "rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
+                    }
+                  >
+                    {roleName}
+                  </span>
+                );
+              },
             },
             { header: "Email", render: (u) => u.email ?? "—" },
             { header: "Phone", render: (u) => u.phone ?? "—" },
             { header: "Status", render: (u) => <StatusPill status={u.active ? "Active" : "Inactive"} /> },
             {
-              header: "",
+              header: "Actions",
               align: "right",
-              render: (u) => (
-                <div className="flex items-center justify-end gap-3">
-                  <span className="font-medium text-blue-600 hover:underline">Edit</span>
-                  <button
-                    onClick={() => setActive.mutate({ userId: u.id, active: !u.active })}
-                    className={`font-medium hover:underline ${u.active ? "text-slate-500" : "text-emerald-600"}`}
-                  >
-                    {u.active ? "Deactivate" : "Activate"}
-                  </button>
-                </div>
-              ),
+              render: (u) => {
+                const isAdmin = (roleById.get(u.role_id) ?? "").toLowerCase() === "admin";
+                return (
+                  <div className="flex items-center justify-end gap-2">
+                    <Link
+                      to="/employees/$userId/edit"
+                      params={{ userId: u.id }}
+                      className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100"
+                    >
+                      Edit
+                    </Link>
+                    {!isAdmin && (
+                      <button
+                        onClick={() => setActive.mutate({ userId: u.id, active: !u.active })}
+                        className={
+                          u.active
+                            ? "rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-200"
+                            : "rounded-lg bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-600 hover:bg-emerald-100"
+                        }
+                      >
+                        {u.active ? "Deactivate" : "Activate"}
+                      </button>
+                    )}
+                  </div>
+                );
+              },
             },
           ]}
         />

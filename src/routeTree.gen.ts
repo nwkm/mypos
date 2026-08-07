@@ -27,6 +27,7 @@ import { Route as AppOrdersSaleIdRouteImport } from './routes/_app.orders.$saleI
 import { Route as AppProductsIndexRouteImport } from './routes/_app.products.index'
 import { Route as AppProductsNewRouteImport } from './routes/_app.products.new'
 import { Route as AppCustomersCustomerIdEditRouteImport } from './routes/_app.customers.$customerId.edit'
+import { Route as AppEmployeesUserIdEditRouteImport } from './routes/_app.employees.$userId.edit'
 import { Route as AppProductsProductIdEditRouteImport } from './routes/_app.products.$productId.edit'
 
 const AppRoute = AppRouteImport.update({
@@ -119,6 +120,11 @@ const AppCustomersCustomerIdEditRoute =
     path: '/customers/$customerId/edit',
     getParentRoute: () => AppRoute,
   } as any)
+const AppEmployeesUserIdEditRoute = AppEmployeesUserIdEditRouteImport.update({
+  id: '/employees/$userId/edit',
+  path: '/employees/$userId/edit',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppProductsProductIdEditRoute =
   AppProductsProductIdEditRouteImport.update({
     id: '/products/$productId/edit',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/orders/': typeof AppOrdersIndexRoute
   '/products/': typeof AppProductsIndexRoute
   '/customers/$customerId/edit': typeof AppCustomersCustomerIdEditRoute
+  '/employees/$userId/edit': typeof AppEmployeesUserIdEditRoute
   '/products/$productId/edit': typeof AppProductsProductIdEditRoute
 }
 export interface FileRoutesByTo {
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/orders': typeof AppOrdersIndexRoute
   '/products': typeof AppProductsIndexRoute
   '/customers/$customerId/edit': typeof AppCustomersCustomerIdEditRoute
+  '/employees/$userId/edit': typeof AppEmployeesUserIdEditRoute
   '/products/$productId/edit': typeof AppProductsProductIdEditRoute
 }
 export interface FileRoutesById {
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/_app/orders/': typeof AppOrdersIndexRoute
   '/_app/products/': typeof AppProductsIndexRoute
   '/_app/customers/$customerId/edit': typeof AppCustomersCustomerIdEditRoute
+  '/_app/employees/$userId/edit': typeof AppEmployeesUserIdEditRoute
   '/_app/products/$productId/edit': typeof AppProductsProductIdEditRoute
 }
 export interface FileRouteTypes {
@@ -208,6 +217,7 @@ export interface FileRouteTypes {
     | '/orders/'
     | '/products/'
     | '/customers/$customerId/edit'
+    | '/employees/$userId/edit'
     | '/products/$productId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/products'
     | '/customers/$customerId/edit'
+    | '/employees/$userId/edit'
     | '/products/$productId/edit'
   id:
     | '__root__'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/_app/orders/'
     | '/_app/products/'
     | '/_app/customers/$customerId/edit'
+    | '/_app/employees/$userId/edit'
     | '/_app/products/$productId/edit'
   fileRoutesById: FileRoutesById
 }
@@ -385,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCustomersCustomerIdEditRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/employees/$userId/edit': {
+      id: '/_app/employees/$userId/edit'
+      path: '/employees/$userId/edit'
+      fullPath: '/employees/$userId/edit'
+      preLoaderRoute: typeof AppEmployeesUserIdEditRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/products/$productId/edit': {
       id: '/_app/products/$productId/edit'
       path: '/products/$productId/edit'
@@ -412,6 +431,7 @@ interface AppRouteChildren {
   AppOrdersIndexRoute: typeof AppOrdersIndexRoute
   AppProductsIndexRoute: typeof AppProductsIndexRoute
   AppCustomersCustomerIdEditRoute: typeof AppCustomersCustomerIdEditRoute
+  AppEmployeesUserIdEditRoute: typeof AppEmployeesUserIdEditRoute
   AppProductsProductIdEditRoute: typeof AppProductsProductIdEditRoute
 }
 
@@ -432,6 +452,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppOrdersIndexRoute: AppOrdersIndexRoute,
   AppProductsIndexRoute: AppProductsIndexRoute,
   AppCustomersCustomerIdEditRoute: AppCustomersCustomerIdEditRoute,
+  AppEmployeesUserIdEditRoute: AppEmployeesUserIdEditRoute,
   AppProductsProductIdEditRoute: AppProductsProductIdEditRoute,
 }
 

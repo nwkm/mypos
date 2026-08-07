@@ -56,6 +56,7 @@ pub fn run() {
         commands::auth::list_roles,
         commands::auth::list_users,
         commands::auth::create_user,
+        commands::auth::update_user,
         commands::auth::set_user_active,
         commands::shifts::get_open_shift,
         commands::shifts::open_shift,

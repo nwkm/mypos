@@ -330,6 +330,17 @@ async createUser(displayName: string, pin: string, roleId: string, email: string
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Updates an existing account's profile (not its PIN). Admin-only (`users.manage`).
+ */
+async updateUser(userId: string, displayName: string, roleId: string, email: string | null, phone: string | null, username: string | null, employeeCode: string | null, hireDate: number | null, managerId: string | null) : Promise<Result<User, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_user", { userId, displayName, roleId, email, phone, username, employeeCode, hireDate, managerId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async setUserActive(userId: string, active: boolean) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("set_user_active", { userId, active }) };
@@ -512,24 +523,25 @@ async refundOrder(saleId: string) : Promise<Result<Sale, string>> {
 },
 /**
  * The Reports page in one call: sales/profit/orders/AOV, payment method
- * breakdown, top products, and a day-by-day table, all over the trailing
- * 30 days.
+ * breakdown, top products, and a day-by-day table, over the trailing
+ * `range_days` (defaults to 30 when omitted).
  */
-async salesReport(storeId: string) : Promise<Result<SalesReport, string>> {
+async salesReport(storeId: string, rangeDays: number | null) : Promise<Result<SalesReport, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("sales_report", { storeId }) };
+    return { status: "ok", data: await TAURI_INVOKE("sales_report", { storeId, rangeDays }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
 /**
- * The Analytics page in one call: totals over the trailing 12 months, the
- * monthly trend line, and the top-products bar chart's data.
+ * The Analytics page in one call: totals over the trailing `range_days`
+ * (defaults to 365 when omitted), the monthly trend line, and the
+ * top-products bar chart's data.
  */
-async analyticsReport(storeId: string) : Promise<Result<AnalyticsSummary, string>> {
+async analyticsReport(storeId: string, rangeDays: number | null) : Promise<Result<AnalyticsSummary, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("analytics_report", { storeId }) };
+    return { status: "ok", data: await TAURI_INVOKE("analytics_report", { storeId, rangeDays }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };

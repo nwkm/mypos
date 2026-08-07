@@ -146,6 +146,41 @@ pub async fn create_user(
     .map_err(|e| e.to_string())
 }
 
+/// Updates an existing account's profile (not its PIN). Admin-only (`users.manage`).
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+#[specta::specta]
+pub async fn update_user(
+    state: State<'_, AppState>,
+    user_id: String,
+    display_name: String,
+    role_id: String,
+    email: Option<String>,
+    phone: Option<String>,
+    username: Option<String>,
+    employee_code: Option<String>,
+    hire_date: Option<i64>,
+    manager_id: Option<String>,
+) -> Result<User, String> {
+    require_permission(&state, MANAGE_USERS)?;
+    users::update_profile(
+        &state.db,
+        &user_id,
+        users::UserProfileUpdate {
+            display_name: &display_name,
+            role_id: &role_id,
+            email: email.as_deref(),
+            phone: phone.as_deref(),
+            username: username.as_deref(),
+            employee_code: employee_code.as_deref(),
+            hire_date,
+            manager_id: manager_id.as_deref(),
+        },
+    )
+    .await
+    .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn set_user_active(
