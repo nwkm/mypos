@@ -219,32 +219,32 @@ const SEED_SUPPLIERS: &[SeedSupplier] = &[
     SeedSupplier {
         name: "Global Traders",
         contact_name: "Priya Nair",
-        phone: "+1 555-0100",
+        phone: "012 345 678",
         email: "sales@globaltraders.example",
     },
     SeedSupplier {
         name: "Metro Wholesale",
         contact_name: "Jordan Lee",
-        phone: "+1 555-0101",
+        phone: "092 456 7891",
         email: "orders@metrowholesale.example",
     },
     SeedSupplier {
         name: "Prime Distributors",
         contact_name: "Alex Chen",
-        phone: "+1 555-0102",
+        phone: "017 567 890",
         email: "hello@primedist.example",
     },
 ];
 
 const SEED_CUSTOMERS: &[(&str, &str, &str)] = &[
-    ("Ava Sharma", "+1 555-0200", "ava@example.com"),
-    ("Liam Singh", "+1 555-0201", "liam@example.com"),
-    ("Maya Patel", "+1 555-0202", "maya@example.com"),
-    ("Noah Iyer", "+1 555-0203", "noah@example.com"),
-    ("Zara Gupta", "+1 555-0204", "zara@example.com"),
-    ("Kabir Das", "+1 555-0205", "kabir@example.com"),
-    ("Diya Joshi", "+1 555-0206", "diya@example.com"),
-    ("Arjun Mehta", "+1 555-0207", "arjun@example.com"),
+    ("Ava Sharma", "010 234 567", "ava@example.com"),
+    ("Liam Singh", "011 345 678", "liam@example.com"),
+    ("Maya Patel", "012 456 789", "maya@example.com"),
+    ("Noah Iyer", "015 567 8901", "noah@example.com"),
+    ("Zara Gupta", "016 678 901", "zara@example.com"),
+    ("Kabir Das", "070 789 012", "kabir@example.com"),
+    ("Diya Joshi", "085 890 1234", "diya@example.com"),
+    ("Arjun Mehta", "089 901 234", "arjun@example.com"),
 ];
 
 fn default_db_path() -> PathBuf {

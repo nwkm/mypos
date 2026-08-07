@@ -1,12 +1,65 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { FormField, inputClassName, textareaClassName } from "../../components/ui/FormField";
 import { useSuppliers } from "../suppliers/hooks";
 import { useCategories, useCreateProduct, useProductEditDetail, useTaxRates, useUpdateProduct } from "./hooks";
 import { catalogApi } from "./api";
+
+/** Display-only reference rate for the KHR toggle next to Cost/Price —
+ * amounts are always stored and submitted in USD cents. */
+const USD_TO_KHR_RATE = 4100;
+
+type Currency = "USD" | "KHR";
+
+function formatKhr(dollars: number): string {
+  return `៛${Math.round(dollars * USD_TO_KHR_RATE).toLocaleString()}`;
+}
+
+function ImagePlaceholderIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="h-10 w-10">
+      <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="9" cy="10" r="1.75" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="m5 17 5-5 3.5 3.5L17 12l3 3"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function CurrencyToggle({ value, onChange }: { value: Currency; onChange: (currency: Currency) => void }) {
+  const isKhr = value === "KHR";
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(isKhr ? "USD" : "KHR")}
+      className={`relative inline-flex h-8 w-32 items-center rounded-full px-1 transition-colors ${
+        isKhr ? "bg-amber-500" : "bg-blue-600"
+      }`}
+      aria-pressed={isKhr}
+    >
+      <span
+        className={`absolute inset-y-1 w-[60px] rounded-full bg-white shadow transition-transform ${
+          isKhr ? "translate-x-[64px]" : "translate-x-0"
+        }`}
+      />
+      <span className={`z-10 flex-1 text-center text-xs font-semibold ${isKhr ? "text-white/80" : "text-blue-700"}`}>
+        USD
+      </span>
+      <span className={`z-10 flex-1 text-center text-xs font-semibold ${isKhr ? "text-amber-700" : "text-white/80"}`}>
+        KHR
+      </span>
+    </button>
+  );
+}
 
 const productFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -37,16 +90,36 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
   const editDetail = editDetailQuery.data;
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [currency, setCurrency] = useState<Currency>("USD");
+
+  const existingImagePath = editDetail?.image_path ?? null;
+  const imagePreviewUrl = useMemo(() => {
+    if (imageFile) return URL.createObjectURL(imageFile);
+    if (existingImagePath) return convertFileSrc(existingImagePath);
+    return null;
+  }, [imageFile, existingImagePath]);
+
+  useEffect(() => {
+    if (!imageFile) return;
+    const url = imagePreviewUrl;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [imageFile, imagePreviewUrl]);
 
   const {
     register,
     handleSubmit,
     reset,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<ProductFormInput, unknown, ProductFormValues>({
     resolver: zodResolver(productFormSchema),
     defaultValues: { name: "", sku: "", priceDollars: 0, costDollars: 0, stockQty: 0, lowStockThreshold: 0 },
   });
+
+  const costDollars = useWatch({ control, name: "costDollars" });
+  const priceDollars = useWatch({ control, name: "priceDollars" });
 
   useEffect(() => {
     if (!editDetail) return;
@@ -122,86 +195,135 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      <FormField label="Name">
-        <input {...register("name")} className={inputClassName} />
-        {errors.name && <span className="text-xs text-red-600">{errors.name.message}</span>}
-      </FormField>
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className="flex max-h-[calc(100vh-160px)] flex-col gap-4 overflow-y-auto"
+    >
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-[200px_1fr]">
+        <div className="flex flex-col items-center gap-2">
+          {imagePreviewUrl ? (
+            <img
+              src={imagePreviewUrl}
+              alt="Product preview"
+              className="h-[200px] w-[200px] rounded-lg border border-slate-200 object-cover"
+            />
+          ) : (
+            <div className="flex h-[200px] w-[200px] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 text-slate-400">
+              <ImagePlaceholderIcon />
+              <span className="text-xs">No image</span>
+            </div>
+          )}
+          <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100">
+            Choose file
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+              className="hidden"
+            />
+          </label>
+          {imageFile && (
+            <div className="flex items-center gap-1.5">
+              <span className="max-w-[160px] truncate text-xs italic text-slate-500">{imageFile.name}</span>
+              <button
+                type="button"
+                onClick={() => setImageFile(null)}
+                title="Remove selected image"
+                className="text-sm font-bold text-red-500 hover:text-red-700"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+          {imageError && <span className="text-xs text-red-600">{imageError}</span>}
+        </div>
 
-      <FormField label="SKU">
-        <input {...register("sku")} className={inputClassName} />
-        {errors.sku && <span className="text-xs text-red-600">{errors.sku.message}</span>}
-      </FormField>
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[2fr_0.5fr_1fr]">
+            <FormField label="Name">
+              <input {...register("name")} className={inputClassName} />
+              {errors.name && <span className="text-xs text-red-600">{errors.name.message}</span>}
+            </FormField>
 
-      <FormField label="Barcode">
-        <input {...register("barcode")} className={inputClassName} />
-      </FormField>
+            <FormField label="SKU">
+              <input {...register("sku")} className={inputClassName} />
+              {errors.sku && <span className="text-xs text-red-600">{errors.sku.message}</span>}
+            </FormField>
 
-      <FormField label="Category">
-        <select {...register("categoryId")} className={inputClassName}>
-          <option value="">----------</option>
-          {(categoriesQuery.data ?? []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </FormField>
+            <FormField label="Barcode">
+              <input {...register("barcode")} className={inputClassName} />
+            </FormField>
+          </div>
 
-      <FormField label="Supplier">
-        <select {...register("supplierId")} className={inputClassName}>
-          <option value="">----------</option>
-          {(suppliersQuery.data ?? []).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </FormField>
+          <FormField label="Description">
+            <textarea {...register("description")} rows={2} className={textareaClassName} />
+          </FormField>
 
-      <FormField label="Description">
-        <textarea {...register("description")} rows={3} className={textareaClassName} />
-      </FormField>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <FormField label="Category">
+              <select {...register("categoryId")} className={inputClassName}>
+                <option value="">----------</option>
+                {(categoriesQuery.data ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
 
-      <FormField label="Image">
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
-          className="text-sm text-slate-600 file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-slate-50 file:px-3 file:py-1.5 file:text-sm"
-        />
-        {imageError && <span className="text-xs text-red-600">{imageError}</span>}
-      </FormField>
+            <FormField label="Supplier">
+              <select {...register("supplierId")} className={inputClassName}>
+                <option value="">----------</option>
+                {(suppliersQuery.data ?? []).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </FormField>
 
-      <FormField label="Cost price">
-        <input type="number" step="0.01" min="0" {...register("costDollars")} className={inputClassName} />
-      </FormField>
+            <FormField label="Tax rate">
+              <select {...register("taxRateId")} className={inputClassName}>
+                <option value="">None</option>
+                {(taxRatesQuery.data ?? []).map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({(t.rate_bps / 100).toFixed(2)}%)
+                  </option>
+                ))}
+              </select>
+            </FormField>
 
-      <FormField label="Price">
-        <input type="number" step="0.01" min="0" {...register("priceDollars")} className={inputClassName} />
-        {errors.priceDollars && <span className="text-xs text-red-600">{errors.priceDollars.message}</span>}
-      </FormField>
+            <FormField label="Currency">
+              <CurrencyToggle value={currency} onChange={setCurrency} />
+            </FormField>
 
-      <FormField label="Tax rate">
-        <select {...register("taxRateId")} className={inputClassName}>
-          <option value="">None</option>
-          {(taxRatesQuery.data ?? []).map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name} ({(t.rate_bps / 100).toFixed(2)}%)
-            </option>
-          ))}
-        </select>
-      </FormField>
+            <FormField label="Cost price">
+              <input type="number" step="0.01" min="0" {...register("costDollars")} className={inputClassName} />
+              {currency === "KHR" && (
+                <span className="text-xs text-slate-400">≈ {formatKhr(Number(costDollars) || 0)}</span>
+              )}
+            </FormField>
 
-      <FormField label="Stock quantity">
-        <input type="number" min="0" {...register("stockQty")} className={inputClassName} />
-      </FormField>
+            <FormField label="Price">
+              <input type="number" step="0.01" min="0" {...register("priceDollars")} className={inputClassName} />
+              {errors.priceDollars && <span className="text-xs text-red-600">{errors.priceDollars.message}</span>}
+              {currency === "KHR" && (
+                <span className="text-xs text-slate-400">≈ {formatKhr(Number(priceDollars) || 0)}</span>
+              )}
+            </FormField>
 
-      <FormField label="Low stock threshold">
-        <input type="number" min="0" {...register("lowStockThreshold")} className={inputClassName} />
-      </FormField>
+            <FormField label="Stock quantity">
+              <input type="number" min="0" {...register("stockQty")} className={inputClassName} />
+            </FormField>
 
-      <div className="col-span-1 md:col-span-2">
+            <FormField label="Low stock threshold">
+              <input type="number" min="0" {...register("lowStockThreshold")} className={inputClassName} />
+            </FormField>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3">
         <button
           type="submit"
           disabled={isSubmitting}
@@ -209,7 +331,14 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
         >
           {isSubmitting ? "Saving…" : isEdit ? "Save changes" : "Save product"}
         </button>
-        {mutation.isError && <p className="mt-2 text-sm text-red-600">{(mutation.error as Error).message}</p>}
+        <button
+          type="button"
+          onClick={() => window.history.back()}
+          className="rounded-lg border border-slate-300 px-5 py-2.5 font-semibold text-slate-600 hover:bg-slate-50"
+        >
+          Cancel
+        </button>
+        {mutation.isError && <p className="text-sm text-red-600">{(mutation.error as Error).message}</p>}
       </div>
     </form>
   );

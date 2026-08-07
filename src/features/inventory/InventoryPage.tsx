@@ -46,7 +46,6 @@ export function InventoryPage() {
       </div>
 
       <PageCard>
-        <h2 className="mb-4 text-base font-semibold text-slate-900">Stock Levels</h2>
         <SearchFilterBar value={query} onChange={setQuery} placeholder="Search products…" />
         {levelsQuery.isLoading ? (
           <p className="text-sm text-slate-400">Loading stock levels…</p>
@@ -55,14 +54,14 @@ export function InventoryPage() {
         ) : (
           <>
             <table className="w-full border-separate border-spacing-0 text-left text-sm">
-              <thead className="text-slate-500">
+              <thead className="bg-slate-100 text-slate-500">
                 <tr>
-                  <th className="px-3 pb-2 font-medium first:pl-1">Product</th>
-                  <th className="px-3 pb-2 font-medium">Category</th>
-                  <th className="px-3 pb-2 text-right font-medium">Stock</th>
-                  <th className="px-3 pb-2 text-right font-medium">Threshold</th>
-                  <th className="px-3 pb-2 font-medium">Status</th>
-                  <th className="px-3 pb-2 font-medium last:pr-1">Action</th>
+                  <th className="px-3 py-2 font-medium first:pl-3">Product</th>
+                  <th className="px-3 py-2 font-medium">Category</th>
+                  <th className="px-3 py-2 text-right font-medium">Stock</th>
+                  <th className="px-3 py-2 text-right font-medium">Threshold</th>
+                  <th className="px-3 py-2 font-medium">Status</th>
+                  <th className="px-3 py-2 font-medium last:pr-3">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -147,12 +146,12 @@ function InventoryRow({ level, storeId }: { level: StockLevel; storeId: string }
                   value={receiveQty}
                   onChange={(e) => setReceiveQty(e.target.value)}
                   placeholder="qty"
-                  className="w-20 rounded border border-slate-300 bg-white px-2 py-1"
+                  className="h-8 w-20 rounded border border-slate-300 bg-white px-2 text-sm"
                 />
                 <button
                   onClick={handleReceive}
                   disabled={receive.isPending}
-                  className="rounded bg-blue-600 px-2 py-1 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+                  className="h-8 rounded bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-50"
                 >
                   Receive
                 </button>
@@ -163,19 +162,19 @@ function InventoryRow({ level, storeId }: { level: StockLevel; storeId: string }
                   value={adjustQty}
                   onChange={(e) => setAdjustQty(e.target.value)}
                   placeholder="±qty"
-                  className="w-20 rounded border border-slate-300 bg-white px-2 py-1"
+                  className="h-8 w-20 rounded border border-slate-300 bg-white px-2 text-sm"
                 />
                 <input
                   type="text"
                   value={adjustReason}
                   onChange={(e) => setAdjustReason(e.target.value)}
                   placeholder="reason"
-                  className="w-32 rounded border border-slate-300 bg-white px-2 py-1"
+                  className="h-8 w-32 rounded border border-slate-300 bg-white px-2 text-sm"
                 />
                 <button
                   onClick={handleAdjust}
                   disabled={adjust.isPending}
-                  className="rounded bg-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-300 disabled:opacity-50"
+                  className="h-8 rounded bg-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-300 disabled:opacity-50"
                 >
                   Apply
                 </button>
