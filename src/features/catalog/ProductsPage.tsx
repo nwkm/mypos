@@ -13,48 +13,6 @@ import { CategorySelect } from "./CategorySelect";
 import { useProductsAdmin, useSetProductActive } from "./hooks";
 import type { ProductAdminRow } from "../../lib/ipc/bindings";
 
-function EditIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4">
-      <path
-        d="M14.2 3.8a1.5 1.5 0 0 1 2.12 2.12L7.5 14.7l-3 .8.8-3 8.9-8.7Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function ArchiveIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4">
-      <path
-        d="M3 6h14M4 6v9.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V6M7.5 6V4.5A1.5 1.5 0 0 1 9 3h2a1.5 1.5 0 0 1 1.5 1.5V6M8.5 9.5v4M11.5 9.5v4"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function RestoreIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4">
-      <path
-        d="M4 10a6 6 0 1 0 1.76-4.24M4 10V5m0 5h5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 export function ProductsPage() {
   const session = useAuthStore((s) => s.session);
   const [query, setQuery] = useState("");
@@ -130,21 +88,23 @@ export function ProductsPage() {
               header: "Actions",
               align: "right",
               render: (p) => (
-                <div className="flex items-center justify-end gap-3">
+                <div className="flex items-center justify-end gap-2">
                   <Link
                     to="/products/$productId/edit"
                     params={{ productId: p.product_id }}
-                    title="Edit"
-                    className="text-slate-400 hover:text-blue-600"
+                    className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100"
                   >
-                    <EditIcon />
+                    Edit
                   </Link>
                   <button
                     onClick={() => setActive.mutate({ productId: p.product_id, active: !p.active })}
-                    title={p.active ? "Archive" : "Restore"}
-                    className={`hover:opacity-80 ${p.active ? "text-red-500" : "text-emerald-600"}`}
+                    className={
+                      p.active
+                        ? "rounded-lg bg-red-50 px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-100"
+                        : "rounded-lg bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-600 hover:bg-emerald-100"
+                    }
                   >
-                    {p.active ? <ArchiveIcon /> : <RestoreIcon />}
+                    {p.active ? "Delete" : "Restore"}
                   </button>
                 </div>
               ),

@@ -12,34 +12,6 @@ import { exportCsv } from "../../lib/exportCsv";
 import { useCustomers, useDeleteCustomer } from "./hooks";
 import type { CustomerWithStats } from "../../lib/ipc/bindings";
 
-function EditIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4">
-      <path
-        d="M14.2 3.8a1.5 1.5 0 0 1 2.12 2.12L7.5 14.7l-3 .8.8-3 8.9-8.7Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4">
-      <path
-        d="M4 6h12M8 6V4.5A1.5 1.5 0 0 1 9.5 3h1A1.5 1.5 0 0 1 12 4.5V6m-6.5 0 .6 9a1.5 1.5 0 0 0 1.5 1.4h3.8a1.5 1.5 0 0 0 1.5-1.4l.6-9"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 export function CustomersPage() {
   const session = useAuthStore((s) => s.session);
   const [query, setQuery] = useState("");
@@ -110,21 +82,19 @@ export function CustomersPage() {
               header: "Actions",
               align: "right",
               render: (c) => (
-                <div className="flex items-center justify-end gap-3">
+                <div className="flex items-center justify-end gap-2">
                   <Link
                     to="/customers/$customerId/edit"
                     params={{ customerId: c.id }}
-                    title="Edit"
-                    className="text-slate-400 hover:text-blue-600"
+                    className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100"
                   >
-                    <EditIcon />
+                    Edit
                   </Link>
                   <button
                     onClick={() => setPendingDelete(c)}
-                    title="Delete"
-                    className="text-slate-400 hover:text-red-600"
+                    className="rounded-lg bg-red-50 px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-100"
                   >
-                    <TrashIcon />
+                    Delete
                   </button>
                 </div>
               ),

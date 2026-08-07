@@ -29,6 +29,8 @@ export function DataTable<T>({
   emptyMessage = "Nothing to show yet.",
   tint = "slate",
   rowClassName,
+  page: controlledPageValue,
+  onPageChange,
 }: {
   columns: DataTableColumn<T>[];
   rows: T[];
@@ -37,8 +39,19 @@ export function DataTable<T>({
   emptyMessage?: string;
   tint?: DataTableTint;
   rowClassName?: (row: T) => string;
+  /** Optional externally-owned current page (e.g. a store) — omit to let
+   * the table manage its own page state. */
+  page?: number;
+  onPageChange?: (page: number) => void;
 }) {
-  const { pageRows, page, setPage, pageSize, setPageSize, totalPages, totalRows, start } = usePagination(rows);
+  const controlledPage =
+    controlledPageValue !== undefined && onPageChange
+      ? { page: controlledPageValue, setPage: onPageChange }
+      : undefined;
+  const { pageRows, page, setPage, pageSize, setPageSize, totalPages, totalRows, start } = usePagination(
+    rows,
+    controlledPage,
+  );
 
   if (loading) {
     return <p className="px-1 py-8 text-sm text-slate-400">Loading…</p>;
@@ -51,12 +64,12 @@ export function DataTable<T>({
   return (
     <div>
       <table className="w-full border-separate border-spacing-0 text-left text-sm">
-        <thead className="text-slate-500">
+        <thead className="bg-slate-100 text-slate-500">
           <tr>
             {columns.map((col) => (
               <th
                 key={col.header}
-                className={`px-3 pb-2 font-medium first:pl-1 last:pr-1 ${col.align === "right" ? "text-right" : "text-left"}`}
+                className={`px-3 py-2 font-medium first:pl-3 last:pr-3 ${col.align === "right" ? "text-right" : "text-left"}`}
               >
                 {col.header}
               </th>

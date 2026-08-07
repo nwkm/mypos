@@ -11,6 +11,7 @@ import { formatMoney, formatDateTime } from "../../lib/format";
 import { exportCsv } from "../../lib/exportCsv";
 import { formatOrderNumber } from "../checkout/orderNumber";
 import { useOrders } from "./hooks";
+import { useOrdersPageStore } from "./ordersPageStore";
 import type { OrderSummary } from "../../lib/ipc/bindings";
 
 export function OrdersPage() {
@@ -19,6 +20,8 @@ export function OrdersPage() {
   const [status, setStatus] = useState<string | null>(null);
   const debouncedQuery = useDebouncedValue(query, 200);
   const ordersQuery = useOrders(session?.store_id, debouncedQuery, status);
+  const page = useOrdersPageStore((s) => s.page);
+  const setPage = useOrdersPageStore((s) => s.setPage);
 
   usePageHeader(
     "Orders",
@@ -67,8 +70,21 @@ export function OrdersPage() {
           rowKey={(o) => o.id}
           emptyMessage="No orders yet."
           rowClassName={(o) => (o.status === "voided" ? "line-through decoration-slate-400 opacity-60" : "")}
+          page={page}
+          onPageChange={setPage}
           columns={[
-            { header: "Order", render: (o) => <span className="font-semibold text-slate-900">{formatOrderNumber(o.created_at)}</span> },
+            {
+              header: "Order",
+              render: (o) => (
+                <Link
+                  to="/orders/$saleId"
+                  params={{ saleId: o.id }}
+                  className="font-semibold text-blue-600 hover:underline"
+                >
+                  {formatOrderNumber(o.created_at)}
+                </Link>
+              ),
+            },
             { header: "Customer", render: (o) => o.customer_name ?? "Walk-in" },
             { header: "Items", render: (o) => o.item_count },
             { header: "Total", align: "right", render: (o) => <span className="font-bold">{formatMoney(o.total_cents)}</span> },
