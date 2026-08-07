@@ -241,3 +241,27 @@ JS: `react`, `vite`, `@tauri-apps/api`, `@tanstack/react-query`, `@tanstack/reac
   typecheck/lint/tests/build clean. Same keychain sandbox caveat as M2–M4 — not yet clicked
   through in the packaged app; also worth a real device/PIN-pad usability pass since the numeric
   keypad was built without touchscreen hardware to test against.
+- **M6–M8 — Refunds, back-office, reports**: ✅ largely implemented, though this log wasn't kept
+  up to date while it landed. Beyond the original milestone scope, two prior commits added a full
+  back-office suite: customers, suppliers, purchasing (POs + receiving), Orders (with refund/void),
+  and employee management, plus Reports and Analytics pages. This log entry retroactively covers
+  that ground and the incremental work below; it hasn't been re-verified end-to-end in the packaged
+  app in this pass (same keychain sandbox caveat as earlier milestones).
+  - **Terminal (Register) search box**: hardened barcode-scanner input handling — USB/Bluetooth/
+    WiFi-with-dongle scanners emulate a keyboard, so the box now also accepts `Tab` as a scan
+    terminator (not just `Enter`) and a `window`-level keydown listener buffers fast keystrokes so
+    a scan is still caught even when focus is elsewhere on the page (e.g. the cart panel), disabled
+    while a modal is open. Added a magnifying-glass icon (`lucide-react`) to the search box.
+  - **Current Sale panel**: added a cart icon next to the "Current Sale" heading; fixed a nested-
+    scroll bug (`<aside>` was missing `min-h-0`, so a long cart grew the whole panel instead of
+    scrolling internally, pushing the Cash/Card buttons out of view).
+  - **Employee edit**: new `update_user` command/repo fn (profile fields, not PIN), shared
+    `EmployeeForm` used by both create and edit flows, `/employees/$userId/edit` route.
+  - **Reports & Analytics date-range filter**: shared `ReportRange`/`RangeFilter` (week/month/6mo/
+    year), `sales_report`/`analytics_report` now take an optional `range_days`.
+  - **DataTable**: supports an externally-owned `page` (so Orders remembers its page across
+    navigation via `useOrdersPageStore`) and a per-table zebra-tint (`slate`/`blue`/`emerald`/
+    `amber`/`violet`/`rose`) so adjacent tables don't blur together.
+  - **Invoices**: `InvoiceModal` toolbar (download PDF via `jsPDF`, print, share/copy summary);
+    wired into both a fresh checkout receipt and historical Order detail (`invoiceDataFromReceipt`
+    / `invoiceDataFromOrderDetail`).
