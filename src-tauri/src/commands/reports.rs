@@ -17,14 +17,18 @@ pub struct SalesReport {
 }
 
 /// The Reports page in one call: sales/profit/orders/AOV, payment method
-/// breakdown, top products, and a day-by-day table, all over the trailing
-/// 30 days.
+/// breakdown, top products, and a day-by-day table, over the trailing
+/// `range_days` (defaults to 30 when omitted).
 #[tauri::command]
 #[specta::specta]
-pub async fn sales_report(state: State<'_, AppState>, store_id: String) -> Result<SalesReport, String> {
+pub async fn sales_report(
+    state: State<'_, AppState>,
+    store_id: String,
+    range_days: Option<i64>,
+) -> Result<SalesReport, String> {
     require_permission(&state, VIEW_REPORTS)?;
     let to = now_millis();
-    let from = to - 30 * DAY_MILLIS;
+    let from = to - range_days.unwrap_or(30) * DAY_MILLIS;
 
     let summary = reports::sales_summary(&state.db, &store_id, from, to)
         .await
@@ -47,17 +51,19 @@ pub async fn sales_report(state: State<'_, AppState>, store_id: String) -> Resul
     })
 }
 
-/// The Analytics page in one call: totals over the trailing 12 months, the
-/// monthly trend line, and the top-products bar chart's data.
+/// The Analytics page in one call: totals over the trailing `range_days`
+/// (defaults to 365 when omitted), the monthly trend line, and the
+/// top-products bar chart's data.
 #[tauri::command]
 #[specta::specta]
 pub async fn analytics_report(
     state: State<'_, AppState>,
     store_id: String,
+    range_days: Option<i64>,
 ) -> Result<AnalyticsSummary, String> {
     require_permission(&state, VIEW_REPORTS)?;
     let to = now_millis();
-    let from = to - 365 * DAY_MILLIS;
+    let from = to - range_days.unwrap_or(365) * DAY_MILLIS;
 
     let summary = reports::sales_summary(&state.db, &store_id, from, to)
         .await

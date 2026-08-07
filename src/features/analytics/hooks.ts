@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { analyticsApi } from "./api";
 
-export function useAnalyticsReport(storeId: string | undefined) {
+export function useAnalyticsReport(storeId: string | undefined, rangeDays: number) {
   return useQuery({
-    queryKey: ["analyticsReport", storeId],
-    queryFn: () => analyticsApi.report(storeId as string),
+    queryKey: ["analyticsReport", storeId, rangeDays],
+    queryFn: () => analyticsApi.report(storeId as string, rangeDays),
     enabled: !!storeId,
   });
 }
