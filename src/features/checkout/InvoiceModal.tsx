@@ -1,6 +1,5 @@
 import { useState } from "react";
-import type { SaleReceipt } from "../../lib/ipc/bindings";
-import type { CartLineItem } from "../../stores/cartStore";
+import type { InvoiceData } from "./invoiceData";
 import { formatInvoiceNumber, formatOrderNumber } from "./orderNumber";
 import { generateInvoicePdf } from "./generateInvoicePdf";
 
@@ -16,6 +15,10 @@ function formatDateTime(ms: number): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function statusLabel(status: string): string {
+  return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
 function DownloadIcon() {
@@ -101,31 +104,26 @@ function ToolbarButton({
 }
 
 export function InvoiceModal({
-  receipt,
-  lines,
+  data,
   storeName,
-  cashierName,
   onClose,
 }: {
-  receipt: SaleReceipt;
-  lines: CartLineItem[];
+  data: InvoiceData;
   storeName: string | undefined;
-  cashierName: string;
   onClose: () => void;
 }) {
   const [shareMessage, setShareMessage] = useState<string | null>(null);
-  const orderNumber = formatOrderNumber(receipt.sale.created_at);
-  const invoiceNumber = formatInvoiceNumber(receipt.sale.created_at);
-  const lineNameByVariant = new Map(lines.map((l) => [l.variantId, l]));
+  const orderNumber = formatOrderNumber(data.createdAtMillis);
+  const invoiceNumber = formatInvoiceNumber(data.createdAtMillis);
 
   function handleDownload() {
-    const doc = generateInvoicePdf(receipt, lines, storeName, cashierName);
+    const doc = generateInvoicePdf(data, storeName);
     doc.save(`Invoice-${invoiceNumber}.pdf`);
   }
 
   async function handleShare() {
     const summary = `${storeName ?? "POS System"} — Invoice ${invoiceNumber}\nTotal: ${formatCents(
-      receipt.sale.total_cents,
+      data.totalCents,
     )}`;
     if (navigator.share) {
       try {
@@ -182,14 +180,14 @@ export function InvoiceModal({
             <div className="text-right">
               <p className="text-2xl font-bold tracking-wide">INVOICE</p>
               <p className="mt-1 text-sm text-blue-100">{invoiceNumber}</p>
-              <p className="text-sm text-blue-100">{formatDateTime(receipt.sale.created_at)}</p>
+              <p className="text-sm text-blue-100">{formatDateTime(data.createdAtMillis)}</p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-6 px-8 py-6">
             <div>
               <p className="text-xs font-semibold tracking-wide text-slate-400">BILLED TO</p>
-              <p className="mt-1 font-bold text-slate-900">Walk-in Customer</p>
+              <p className="mt-1 font-bold text-slate-900">{data.customerName}</p>
             </div>
             <div>
               <p className="text-xs font-semibold tracking-wide text-slate-400">DETAILS</p>
@@ -200,10 +198,13 @@ export function InvoiceModal({
                 Channel: <span className="font-semibold">In-store (POS)</span>
               </p>
               <p className="text-sm text-slate-700">
-                Served by: <span className="font-semibold">{cashierName}</span>
+                Served by: <span className="font-semibold">{data.cashierName}</span>
               </p>
               <p className="text-sm text-slate-700">
-                Status: <span className="font-semibold text-emerald-600">Completed</span>
+                Status:{" "}
+                <span className={`font-semibold ${data.status === "voided" ? "text-red-600" : "text-emerald-600"}`}>
+                  {statusLabel(data.status)}
+                </span>
               </p>
             </div>
           </div>
@@ -221,27 +222,23 @@ export function InvoiceModal({
                 </tr>
               </thead>
               <tbody>
-                {receipt.lines.map((line, i) => {
-                  const meta = lineNameByVariant.get(line.variant_id);
-                  const taxableBase = line.unit_price_cents * line.qty - line.discount_cents;
-                  const taxPct = taxableBase > 0 ? (line.tax_cents / taxableBase) * 100 : 0;
+                {data.lines.map((line, i) => {
+                  const taxableBase = line.unitPriceCents * line.qty;
+                  const taxPct =
+                    line.taxCents !== null && taxableBase > 0 ? (line.taxCents / taxableBase) * 100 : null;
                   return (
                     <tr key={line.id} className="border-b border-slate-100 text-slate-700">
                       <td className="py-2 pr-2 text-slate-400">{i + 1}</td>
                       <td className="py-2 pr-2">
-                        <p className="font-medium text-slate-900">
-                          {meta?.productName ?? "Item"}
-                        </p>
-                        {meta?.sku && <p className="text-xs text-slate-400">{meta.sku}</p>}
+                        <p className="font-medium text-slate-900">{line.productName}</p>
+                        {line.sku && <p className="text-xs text-slate-400">{line.sku}</p>}
                       </td>
                       <td className="py-2 pr-2 text-right">{line.qty}</td>
-                      <td className="py-2 pr-2 text-right">{formatCents(line.unit_price_cents)}</td>
+                      <td className="py-2 pr-2 text-right">{formatCents(line.unitPriceCents)}</td>
                       <td className="py-2 pr-2 text-right text-slate-400">
-                        {taxPct > 0 ? `${taxPct.toFixed(0)}%` : "—"}
+                        {taxPct !== null && taxPct > 0 ? `${taxPct.toFixed(0)}%` : "—"}
                       </td>
-                      <td className="py-2 text-right font-medium">
-                        {formatCents(line.line_total_cents)}
-                      </td>
+                      <td className="py-2 text-right font-medium">{formatCents(line.lineTotalCents)}</td>
                     </tr>
                   );
                 })}
@@ -252,35 +249,33 @@ export function InvoiceModal({
           <div className="grid grid-cols-2 gap-6 px-8 py-6">
             <div>
               <p className="text-xs font-semibold tracking-wide text-slate-400">PAYMENT</p>
-              {receipt.payments.map((p) => (
+              {data.payments.map((p) => (
                 <p key={p.id} className="mt-1 text-sm text-slate-700">
-                  {p.method === "cash" ? "Cash" : "Card"} — {formatCents(p.amount_cents)}
+                  {p.method === "cash" ? "Cash" : "Card"} — {formatCents(p.amountCents)}
                 </p>
               ))}
-              {receipt.change_due_cents > 0 && (
-                <p className="mt-1 text-sm text-slate-500">
-                  Change due {formatCents(receipt.change_due_cents)}
-                </p>
+              {data.changeDueCents > 0 && (
+                <p className="mt-1 text-sm text-slate-500">Change due {formatCents(data.changeDueCents)}</p>
               )}
             </div>
             <div className="text-sm text-slate-700">
               <div className="flex justify-between">
                 <span className="text-slate-400">Subtotal</span>
-                <span>{formatCents(receipt.sale.subtotal_cents)}</span>
+                <span>{formatCents(data.subtotalCents)}</span>
               </div>
-              {receipt.sale.discount_cents > 0 && (
+              {data.discountCents > 0 && (
                 <div className="mt-1 flex justify-between">
                   <span className="text-slate-400">Discount</span>
-                  <span>-{formatCents(receipt.sale.discount_cents)}</span>
+                  <span>-{formatCents(data.discountCents)}</span>
                 </div>
               )}
               <div className="mt-1 flex justify-between">
                 <span className="text-slate-400">Tax</span>
-                <span>{formatCents(receipt.sale.tax_cents)}</span>
+                <span>{formatCents(data.taxCents)}</span>
               </div>
               <div className="mt-3 flex justify-between border-t border-slate-200 pt-3 text-base font-bold text-slate-900">
                 <span>Grand Total</span>
-                <span className="text-blue-600">{formatCents(receipt.sale.total_cents)}</span>
+                <span className="text-blue-600">{formatCents(data.totalCents)}</span>
               </div>
             </div>
           </div>

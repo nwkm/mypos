@@ -1,20 +1,33 @@
 import { useState } from "react";
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import { usePageHeader } from "../../stores/pageHeaderStore";
 import { PageCard } from "../../components/ui/PageCard";
 import { StatusPill } from "../../components/ui/StatusPill";
 import { formatMoney, formatDateTime } from "../../lib/format";
 import { formatOrderNumber } from "../checkout/orderNumber";
+import { InvoiceModal } from "../checkout/InvoiceModal";
+import { invoiceDataFromOrderDetail } from "../checkout/invoiceData";
+import { useDefaultStore } from "../catalog/hooks";
 import { useOrderDetail, useRefundOrder } from "./hooks";
 
 export function OrderDetailPage() {
   const { saleId } = useParams({ from: "/_app/orders/$saleId" });
   const detailQuery = useOrderDetail(saleId);
   const refundOrder = useRefundOrder();
+  const storeQuery = useDefaultStore();
   const [showConfirm, setShowConfirm] = useState(false);
+  const [showInvoice, setShowInvoice] = useState(false);
   const detail = detailQuery.data;
 
-  usePageHeader(detail ? `Order ${formatOrderNumber(detail.sale.created_at)}` : "Order");
+  usePageHeader(
+    detail ? `Order ${formatOrderNumber(detail.sale.created_at)}` : "Order",
+    <Link
+      to="/orders"
+      className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-blue-600 hover:bg-blue-50"
+    >
+      ← Return
+    </Link>,
+  );
 
   if (detailQuery.isLoading) {
     return <p className="p-6 text-sm text-slate-400">Loading…</p>;
@@ -52,18 +65,20 @@ export function OrderDetailPage() {
           </tbody>
         </table>
 
-        <div className="mt-4 space-y-1 border-t border-slate-200 pt-3 text-sm">
-          <div className="flex justify-between text-slate-500">
-            <span>Subtotal</span>
-            <span>{formatMoney(sale.subtotal_cents)}</span>
-          </div>
-          <div className="flex justify-between text-slate-500">
-            <span>Tax</span>
-            <span>{formatMoney(sale.tax_cents)}</span>
-          </div>
-          <div className="flex justify-between pt-2 text-base font-bold text-slate-900">
-            <span>Total</span>
-            <span>{formatMoney(sale.total_cents)}</span>
+        <div className="mt-4 flex justify-end border-t border-slate-200 pt-3">
+          <div className="w-1/2 space-y-1 text-sm">
+            <div className="flex justify-between text-slate-500">
+              <span>Subtotal</span>
+              <span>{formatMoney(sale.subtotal_cents)}</span>
+            </div>
+            <div className="flex justify-between text-slate-500">
+              <span>Tax</span>
+              <span>{formatMoney(sale.tax_cents)}</span>
+            </div>
+            <div className="flex justify-between pt-2 text-base font-bold text-slate-900">
+              <span>Total</span>
+              <span>{formatMoney(sale.total_cents)}</span>
+            </div>
           </div>
         </div>
       </PageCard>
@@ -95,6 +110,12 @@ export function OrderDetailPage() {
               <dd className="font-bold text-slate-900">{formatMoney(paid)}</dd>
             </div>
           </dl>
+          <button
+            onClick={() => setShowInvoice(true)}
+            className="mt-4 w-full rounded-lg bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-100"
+          >
+            View Invoice
+          </button>
         </PageCard>
 
         <PageCard>
@@ -140,6 +161,14 @@ export function OrderDetailPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {showInvoice && (
+        <InvoiceModal
+          data={invoiceDataFromOrderDetail(detail, payments)}
+          storeName={storeQuery.data?.name}
+          onClose={() => setShowInvoice(false)}
+        />
       )}
     </div>
   );

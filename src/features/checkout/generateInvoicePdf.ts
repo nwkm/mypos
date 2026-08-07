@@ -1,6 +1,5 @@
 import { jsPDF } from "jspdf";
-import type { SaleReceipt } from "../../lib/ipc/bindings";
-import type { CartLineItem } from "../../stores/cartStore";
+import type { InvoiceData } from "./invoiceData";
 import { formatInvoiceNumber, formatOrderNumber } from "./orderNumber";
 
 function formatCents(cents: number): string {
@@ -21,16 +20,10 @@ const PAGE_WIDTH = 210;
 const MARGIN = 15;
 const RIGHT = PAGE_WIDTH - MARGIN;
 
-export function generateInvoicePdf(
-  receipt: SaleReceipt,
-  lines: CartLineItem[],
-  storeName: string | undefined,
-  cashierName: string,
-): jsPDF {
+export function generateInvoicePdf(data: InvoiceData, storeName: string | undefined): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const orderNumber = formatOrderNumber(receipt.sale.created_at);
-  const invoiceNumber = formatInvoiceNumber(receipt.sale.created_at);
-  const lineNameByVariant = new Map(lines.map((l) => [l.variantId, l]));
+  const orderNumber = formatOrderNumber(data.createdAtMillis);
+  const invoiceNumber = formatInvoiceNumber(data.createdAtMillis);
 
   // Header band
   doc.setFillColor(37, 99, 235);
@@ -49,7 +42,7 @@ export function generateInvoicePdf(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.text(invoiceNumber, RIGHT, 19, { align: "right" });
-  doc.text(formatDateTime(receipt.sale.created_at), RIGHT, 24, { align: "right" });
+  doc.text(formatDateTime(data.createdAtMillis), RIGHT, 24, { align: "right" });
 
   // Billed to / details
   let y = 44;
@@ -62,15 +55,15 @@ export function generateInvoicePdf(
   doc.setTextColor(15, 23, 42);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
-  doc.text("Walk-in Customer", MARGIN, y);
+  doc.text(data.customerName, MARGIN, y);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   const details: [string, string][] = [
     ["Order:", orderNumber],
     ["Channel:", "In-store (POS)"],
-    ["Served by:", cashierName],
-    ["Status:", "Completed"],
+    ["Served by:", data.cashierName],
+    ["Status:", data.status.charAt(0).toUpperCase() + data.status.slice(1)],
   ];
   let dy = y - 1;
   for (const [label, value] of details) {
@@ -101,31 +94,30 @@ export function generateInvoicePdf(
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
-  receipt.lines.forEach((line, i) => {
+  data.lines.forEach((line, i) => {
     if (y > 265) {
       doc.addPage();
       y = 20;
     }
-    const meta = lineNameByVariant.get(line.variant_id);
-    const taxableBase = line.unit_price_cents * line.qty - line.discount_cents;
-    const taxPct = taxableBase > 0 ? (line.tax_cents / taxableBase) * 100 : 0;
+    const taxableBase = line.unitPriceCents * line.qty;
+    const taxPct = line.taxCents !== null && taxableBase > 0 ? (line.taxCents / taxableBase) * 100 : null;
 
     doc.setTextColor(148, 163, 184);
     doc.text(String(i + 1), MARGIN, y);
     doc.setTextColor(15, 23, 42);
-    doc.text(meta?.productName ?? "Item", MARGIN + 8, y);
+    doc.text(line.productName, MARGIN + 8, y);
     doc.text(String(line.qty), MARGIN + 120, y, { align: "right" });
-    doc.text(formatCents(line.unit_price_cents), MARGIN + 145, y, { align: "right" });
+    doc.text(formatCents(line.unitPriceCents), MARGIN + 145, y, { align: "right" });
     doc.setTextColor(148, 163, 184);
-    doc.text(taxPct > 0 ? `${taxPct.toFixed(0)}%` : "—", MARGIN + 165, y, { align: "right" });
+    doc.text(taxPct !== null && taxPct > 0 ? `${taxPct.toFixed(0)}%` : "—", MARGIN + 165, y, { align: "right" });
     doc.setTextColor(15, 23, 42);
-    doc.text(formatCents(line.line_total_cents), RIGHT, y, { align: "right" });
+    doc.text(formatCents(line.lineTotalCents), RIGHT, y, { align: "right" });
 
-    if (meta?.sku) {
+    if (line.sku) {
       y += 4.5;
       doc.setFontSize(7.5);
       doc.setTextColor(148, 163, 184);
-      doc.text(meta.sku, MARGIN + 8, y);
+      doc.text(line.sku, MARGIN + 8, y);
       doc.setFontSize(9.5);
     }
     y += 7;
@@ -146,13 +138,13 @@ export function generateInvoicePdf(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(51, 65, 85);
-  for (const p of receipt.payments) {
-    doc.text(`${p.method === "cash" ? "Cash" : "Card"} — ${formatCents(p.amount_cents)}`, MARGIN, y);
+  for (const p of data.payments) {
+    doc.text(`${p.method === "cash" ? "Cash" : "Card"} — ${formatCents(p.amountCents)}`, MARGIN, y);
     y += 5;
   }
-  if (receipt.change_due_cents > 0) {
+  if (data.changeDueCents > 0) {
     doc.setTextColor(100, 116, 139);
-    doc.text(`Change due ${formatCents(receipt.change_due_cents)}`, MARGIN, y);
+    doc.text(`Change due ${formatCents(data.changeDueCents)}`, MARGIN, y);
   }
 
   let ty = paymentStartY + 6;
@@ -165,14 +157,14 @@ export function generateInvoicePdf(
     doc.text(value, RIGHT, ty, { align: "right" });
     ty += bold ? 8 : 5.5;
   };
-  totalsRow("Subtotal", formatCents(receipt.sale.subtotal_cents));
-  if (receipt.sale.discount_cents > 0) {
-    totalsRow("Discount", `-${formatCents(receipt.sale.discount_cents)}`);
+  totalsRow("Subtotal", formatCents(data.subtotalCents));
+  if (data.discountCents > 0) {
+    totalsRow("Discount", `-${formatCents(data.discountCents)}`);
   }
-  totalsRow("Tax", formatCents(receipt.sale.tax_cents));
+  totalsRow("Tax", formatCents(data.taxCents));
   doc.setDrawColor(226, 232, 240);
   doc.line(MARGIN + 120, ty - 4, RIGHT, ty - 4);
-  totalsRow("Grand Total", formatCents(receipt.sale.total_cents), true);
+  totalsRow("Grand Total", formatCents(data.totalCents), true);
 
   const footerY = Math.max(y, ty) + 15;
   doc.setFont("helvetica", "normal");
