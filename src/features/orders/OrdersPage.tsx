@@ -13,8 +13,10 @@ import { formatOrderNumber } from "../checkout/orderNumber";
 import { useOrders } from "./hooks";
 import { useOrdersPageStore } from "./ordersPageStore";
 import type { OrderSummary } from "../../lib/ipc/bindings";
+import { useT } from "../../i18n/useT";
 
 export function OrdersPage() {
+  const t = useT();
   const session = useAuthStore((s) => s.session);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<string | null>(null);
@@ -24,15 +26,22 @@ export function OrdersPage() {
   const setPage = useOrdersPageStore((s) => s.setPage);
 
   usePageHeader(
-    "Orders",
+    t("orders.page.title"),
     <button
       onClick={() =>
         exportCsv(
           "orders.csv",
-          ["Order", "Customer", "Items", "Total", "Status", "Date"],
+          [
+            t("orders.page.csvOrder"),
+            t("orders.page.csvCustomer"),
+            t("orders.page.csvItems"),
+            t("common.total"),
+            t("common.status"),
+            t("orders.page.csvDate"),
+          ],
           (ordersQuery.data ?? []).map((o) => [
             formatOrderNumber(o.created_at),
-            o.customer_name ?? "Walk-in",
+            o.customer_name ?? t("orders.page.walkIn"),
             o.item_count,
             (o.total_cents / 100).toFixed(2),
             o.status,
@@ -42,7 +51,7 @@ export function OrdersPage() {
       }
       className="rounded-lg bg-emerald-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-400"
     >
-      ↓ Excel
+      {t("orders.page.exportExcel")}
     </button>,
   );
 
@@ -51,15 +60,15 @@ export function OrdersPage() {
   return (
     <div className="p-6">
       <PageCard>
-        <SearchFilterBar value={query} onChange={setQuery} placeholder="Search order or customer…">
+        <SearchFilterBar value={query} onChange={setQuery} placeholder={t("orders.page.searchPlaceholder")}>
           <select
             value={status ?? ""}
             onChange={(e) => setStatus(e.target.value || null)}
             className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700"
           >
-            <option value="">All statuses</option>
-            <option value="completed">Completed</option>
-            <option value="voided">Voided</option>
+            <option value="">{t("orders.page.allStatuses")}</option>
+            <option value="completed">{t("orders.page.completed")}</option>
+            <option value="voided">{t("orders.page.voided")}</option>
           </select>
         </SearchFilterBar>
 
@@ -68,13 +77,13 @@ export function OrdersPage() {
           loading={ordersQuery.isLoading}
           rows={ordersQuery.data ?? []}
           rowKey={(o) => o.id}
-          emptyMessage="No orders yet."
+          emptyMessage={t("orders.page.noOrders")}
           rowClassName={(o) => (o.status === "voided" ? "line-through decoration-slate-400 opacity-60" : "")}
           page={page}
           onPageChange={setPage}
           columns={[
             {
-              header: "Order",
+              header: t("orders.page.colOrder"),
               render: (o) => (
                 <Link
                   to="/orders/$saleId"
@@ -85,17 +94,24 @@ export function OrdersPage() {
                 </Link>
               ),
             },
-            { header: "Customer", render: (o) => o.customer_name ?? "Walk-in" },
-            { header: "Items", render: (o) => o.item_count },
-            { header: "Total", align: "right", render: (o) => <span className="font-bold">{formatMoney(o.total_cents)}</span> },
-            { header: "Status", render: (o) => <StatusPill status={o.status} /> },
-            { header: "Date", render: (o) => <span className="text-slate-400">{formatDateTime(o.created_at)}</span> },
+            { header: t("orders.page.csvCustomer"), render: (o) => o.customer_name ?? t("orders.page.walkIn") },
+            { header: t("orders.page.colItems"), render: (o) => o.item_count },
+            {
+              header: t("common.total"),
+              align: "right",
+              render: (o) => <span className="font-bold">{formatMoney(o.total_cents)}</span>,
+            },
+            { header: t("common.status"), render: (o) => <StatusPill status={o.status} /> },
+            {
+              header: t("common.date"),
+              render: (o) => <span className="text-slate-400">{formatDateTime(o.created_at)}</span>,
+            },
             {
               header: "",
               align: "right",
               render: (o) => (
                 <Link to="/orders/$saleId" params={{ saleId: o.id }} className="font-medium text-blue-600 hover:underline">
-                  View
+                  {t("orders.page.view")}
                 </Link>
               ),
             },

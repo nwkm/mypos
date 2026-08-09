@@ -1,5 +1,6 @@
 import type { ProductSearchResult } from "../../lib/ipc/bindings";
 import { tileFor } from "./productTile";
+import { useT } from "../../i18n/useT";
 
 function formatCents(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
@@ -12,6 +13,7 @@ export function ProductCard({
   product: ProductSearchResult;
   onSelect: (product: ProductSearchResult) => void;
 }) {
+  const t = useT();
   const { bgClass, glyph } = tileFor(product.product_name, product.category_name);
   const disabled = product.price_cents === null;
 
@@ -28,10 +30,10 @@ export function ProductCard({
         <span className="text-xs text-slate-500">{product.sku}</span>
         <div className="mt-auto flex items-end justify-between pt-1">
           <span className="font-bold text-blue-600">
-            {product.price_cents !== null ? formatCents(product.price_cents) : "No price"}
+            {product.price_cents !== null ? formatCents(product.price_cents) : t("catalog.card.noPrice")}
           </span>
           <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
-            {product.qty_on_hand} in stock
+            {t("catalog.card.inStock", { qty: product.qty_on_hand })}
           </span>
         </div>
       </div>

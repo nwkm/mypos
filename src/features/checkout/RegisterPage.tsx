@@ -18,9 +18,11 @@ import { InvoiceModal } from "./InvoiceModal";
 import { invoiceDataFromReceipt } from "./invoiceData";
 import { toCartLines, useCartQuote, useCheckout } from "./hooks";
 import type { PaymentInput, SaleReceipt } from "../../lib/ipc/bindings";
+import { useT } from "../../i18n/useT";
 
 export function RegisterPage() {
-  usePageHeader("Terminal");
+  const t = useT();
+  usePageHeader(t("checkout.register.title"));
   const session = useAuthStore((s) => s.session);
   const [query, setQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -140,7 +142,7 @@ export function RegisterPage() {
                 handleBarcodeEnter();
               }
             }}
-            placeholder="Search / scan barcode (press Enter)…"
+            placeholder={t("checkout.register.searchPlaceholder")}
             className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
             autoFocus
           />
@@ -151,7 +153,7 @@ export function RegisterPage() {
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[1fr_380px]">
         <div className="min-h-0 overflow-y-auto pr-1">
           {products.length === 0 ? (
-            <p className="px-1 py-8 text-sm text-slate-400">No products found.</p>
+            <p className="px-1 py-8 text-sm text-slate-400">{t("checkout.register.noProducts")}</p>
           ) : (
             <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
               {products.map((product) => (
@@ -197,7 +199,7 @@ export function RegisterPage() {
           data={invoiceDataFromReceipt(
             receipt,
             soldLines,
-            customersQuery.data?.find((c) => c.id === customerId)?.name ?? "Walk-in Customer",
+            customersQuery.data?.find((c) => c.id === customerId)?.name ?? t("checkout.panel.walkInCustomer"),
             session.user.display_name,
           )}
           storeName={storeQuery.data?.name}

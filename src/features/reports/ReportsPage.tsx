@@ -4,14 +4,16 @@ import { usePageHeader } from "../../stores/pageHeaderStore";
 import { PageCard } from "../../components/ui/PageCard";
 import { StatCard } from "../../components/ui/StatCard";
 import { RangeFilter } from "../../components/ui/RangeFilter";
-import { RANGE_DAYS, RANGE_LABELS, type ReportRange } from "../../lib/reportRange";
+import { RANGE_DAYS, type ReportRange } from "../../lib/reportRange";
 import { formatMoney, formatDate } from "../../lib/format";
 import { useSalesReport } from "./hooks";
+import { useT, type TKey } from "../../i18n/useT";
 
 export function ReportsPage() {
+  const t = useT();
   const session = useAuthStore((s) => s.session);
   const [range, setRange] = useState<ReportRange>("month");
-  usePageHeader("Reports", <RangeFilter value={range} onChange={setRange} />);
+  usePageHeader(t("reports.page.title"), <RangeFilter value={range} onChange={setRange} />);
   const reportQuery = useSalesReport(session?.store_id, RANGE_DAYS[range]);
 
   if (!session) return null;
@@ -20,34 +22,37 @@ export function ReportsPage() {
   const summary = report?.summary;
   const marginPct =
     summary && summary.sales_cents > 0 ? ((summary.profit_cents / summary.sales_cents) * 100).toFixed(1) : "0.0";
-  const rangeLabel = RANGE_LABELS[range].toLowerCase();
+  const rangeLabel = t(`common.range.${range}` as TKey).toLowerCase();
 
   return (
     <div className="flex flex-col gap-4 p-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label={`Sales (${rangeLabel})`} value={summary ? formatMoney(summary.sales_cents) : "—"} />
         <StatCard
-          label={`Profit (${rangeLabel})`}
+          label={t("reports.page.sales", { range: rangeLabel })}
+          value={summary ? formatMoney(summary.sales_cents) : "—"}
+        />
+        <StatCard
+          label={t("reports.page.profit", { range: rangeLabel })}
           value={summary ? formatMoney(summary.profit_cents) : "—"}
-          sublabel={summary ? `${marginPct}% margin` : undefined}
+          sublabel={summary ? t("reports.page.marginPct", { pct: marginPct }) : undefined}
           tone="accent"
         />
-        <StatCard label={`Orders (${rangeLabel})`} value={summary?.orders ?? "—"} />
-        <StatCard label="Avg. Order Value" value={summary ? formatMoney(summary.avg_order_cents) : "—"} />
+        <StatCard label={t("reports.page.orders", { range: rangeLabel })} value={summary?.orders ?? "—"} />
+        <StatCard label={t("reports.page.avgOrderValue")} value={summary ? formatMoney(summary.avg_order_cents) : "—"} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <PageCard>
-          <h2 className="mb-3 text-base font-semibold text-slate-900">Payment Methods</h2>
+          <h2 className="mb-3 text-base font-semibold text-slate-900">{t("reports.page.paymentMethods")}</h2>
           {(report?.payment_methods ?? []).length === 0 ? (
-            <p className="text-sm text-slate-400">No payments yet.</p>
+            <p className="text-sm text-slate-400">{t("reports.page.noPayments")}</p>
           ) : (
             <table className="w-full text-left text-sm">
               <thead className="text-slate-500">
                 <tr>
-                  <th className="pb-2 font-medium">Method</th>
-                  <th className="pb-2 text-right font-medium">Payments</th>
-                  <th className="pb-2 text-right font-medium">Amount</th>
+                  <th className="pb-2 font-medium">{t("reports.page.colMethod")}</th>
+                  <th className="pb-2 text-right font-medium">{t("reports.page.colPayments")}</th>
+                  <th className="pb-2 text-right font-medium">{t("reports.page.colAmount")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -64,16 +69,16 @@ export function ReportsPage() {
         </PageCard>
 
         <PageCard>
-          <h2 className="mb-3 text-base font-semibold text-slate-900">Top Products</h2>
+          <h2 className="mb-3 text-base font-semibold text-slate-900">{t("reports.page.topProducts")}</h2>
           {(report?.top_products ?? []).length === 0 ? (
-            <p className="text-sm text-slate-400">No sales yet.</p>
+            <p className="text-sm text-slate-400">{t("reports.page.noSales")}</p>
           ) : (
             <table className="w-full text-left text-sm">
               <thead className="text-slate-500">
                 <tr>
-                  <th className="pb-2 font-medium">Product</th>
-                  <th className="pb-2 text-right font-medium">Qty Sold</th>
-                  <th className="pb-2 text-right font-medium">Revenue</th>
+                  <th className="pb-2 font-medium">{t("reports.page.colProduct")}</th>
+                  <th className="pb-2 text-right font-medium">{t("reports.page.colQtySold")}</th>
+                  <th className="pb-2 text-right font-medium">{t("reports.page.colRevenue")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -91,16 +96,16 @@ export function ReportsPage() {
       </div>
 
       <PageCard>
-        <h2 className="mb-3 text-base font-semibold text-slate-900">Daily Sales ({rangeLabel})</h2>
+        <h2 className="mb-3 text-base font-semibold text-slate-900">{t("reports.page.dailySales", { range: rangeLabel })}</h2>
         {(report?.daily_sales ?? []).length === 0 ? (
-          <p className="text-sm text-slate-400">No sales yet.</p>
+          <p className="text-sm text-slate-400">{t("reports.page.noSales")}</p>
         ) : (
           <table className="w-full text-left text-sm">
             <thead className="text-slate-500">
               <tr>
-                <th className="pb-2 font-medium">Date</th>
-                <th className="pb-2 font-medium">Orders</th>
-                <th className="pb-2 text-right font-medium">Total</th>
+                <th className="pb-2 font-medium">{t("reports.page.colDate")}</th>
+                <th className="pb-2 font-medium">{t("reports.page.colOrders")}</th>
+                <th className="pb-2 text-right font-medium">{t("reports.page.colTotal")}</th>
               </tr>
             </thead>
             <tbody>

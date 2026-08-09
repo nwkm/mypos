@@ -1,8 +1,10 @@
 import { RANGE_LABELS, type ReportRange } from "../../lib/reportRange";
+import { useT, type TKey } from "../../i18n/useT";
 
 const RANGE_OPTIONS = Object.keys(RANGE_LABELS) as ReportRange[];
 
 export function RangeFilter({ value, onChange }: { value: ReportRange; onChange: (range: ReportRange) => void }) {
+  const t = useT();
   return (
     <select
       value={value}
@@ -11,7 +13,7 @@ export function RangeFilter({ value, onChange }: { value: ReportRange; onChange:
     >
       {RANGE_OPTIONS.map((r) => (
         <option key={r} value={r}>
-          {RANGE_LABELS[r]}
+          {t(`common.range.${r}` as TKey)}
         </option>
       ))}
     </select>

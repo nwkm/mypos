@@ -9,8 +9,10 @@ import { StatusPill } from "../../components/ui/StatusPill";
 import { exportCsv } from "../../lib/exportCsv";
 import { useEmployees, useRoles, useSetEmployeeActive } from "./employeesApi";
 import type { User } from "../../lib/ipc/bindings";
+import { useT } from "../../i18n/useT";
 
 export function EmployeesPage() {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [roleId, setRoleId] = useState("");
   const debouncedQuery = useDebouncedValue(query, 200);
@@ -19,32 +21,39 @@ export function EmployeesPage() {
   const setActive = useSetEmployeeActive();
 
   usePageHeader(
-    "Employees & Users",
+    t("auth.employeesPage.title"),
     <div className="flex items-center gap-2">
       <button
         onClick={() =>
           exportCsv(
             "employees.csv",
-            ["Name", "Username", "Role", "Email", "Phone", "Status"],
+            [
+              t("auth.employeesPage.csvName"),
+              t("auth.employeesPage.csvUsername"),
+              t("auth.employeesPage.csvRole"),
+              t("common.email"),
+              t("common.phone"),
+              t("common.status"),
+            ],
             (employeesQuery.data ?? []).map((u) => [
               u.display_name,
               u.username ?? "",
               u.role_id,
               u.email ?? "",
               u.phone ?? "",
-              u.active ? "Active" : "Inactive",
+              u.active ? t("common.active") : t("common.inactive"),
             ]),
           )
         }
         className="rounded-lg bg-emerald-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-400"
       >
-        ↓ Excel
+        {t("auth.employeesPage.exportExcel")}
       </button>
       <Link
         to="/employees/new"
         className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-blue-600 hover:bg-blue-50"
       >
-        + New Account
+        {t("auth.employeesPage.newAccount")}
       </Link>
     </div>,
   );
@@ -65,13 +74,13 @@ export function EmployeesPage() {
   return (
     <div className="p-6">
       <PageCard>
-        <SearchFilterBar value={query} onChange={setQuery} placeholder="Search name, email, username…">
+        <SearchFilterBar value={query} onChange={setQuery} placeholder={t("auth.employeesPage.searchPlaceholder")}>
           <select
             value={roleId}
             onChange={(e) => setRoleId(e.target.value)}
             className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700"
           >
-            <option value="">All roles</option>
+            <option value="">{t("auth.employeesPage.allRoles")}</option>
             {(rolesQuery.data ?? []).map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -84,10 +93,10 @@ export function EmployeesPage() {
           loading={employeesQuery.isLoading}
           rows={rows}
           rowKey={(u) => u.id}
-          emptyMessage="No employees yet."
+          emptyMessage={t("auth.employeesPage.noEmployees")}
           columns={[
             {
-              header: "User",
+              header: t("auth.employeesPage.colUser"),
               render: (u) => (
                 <div className="flex items-center gap-3">
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-600">
@@ -101,7 +110,7 @@ export function EmployeesPage() {
               ),
             },
             {
-              header: "Role",
+              header: t("auth.form.role"),
               render: (u) => {
                 const roleName = roleById.get(u.role_id) ?? u.role_id;
                 const isAdmin = roleName.toLowerCase() === "admin";
@@ -118,11 +127,14 @@ export function EmployeesPage() {
                 );
               },
             },
-            { header: "Email", render: (u) => u.email ?? "—" },
-            { header: "Phone", render: (u) => u.phone ?? "—" },
-            { header: "Status", render: (u) => <StatusPill status={u.active ? "Active" : "Inactive"} /> },
+            { header: t("common.email"), render: (u) => u.email ?? "—" },
+            { header: t("common.phone"), render: (u) => u.phone ?? "—" },
             {
-              header: "Actions",
+              header: t("common.status"),
+              render: (u) => <StatusPill status={u.active ? t("common.active") : t("common.inactive")} />,
+            },
+            {
+              header: t("common.actions"),
               align: "right",
               render: (u) => {
                 const isAdmin = (roleById.get(u.role_id) ?? "").toLowerCase() === "admin";
@@ -133,7 +145,7 @@ export function EmployeesPage() {
                       params={{ userId: u.id }}
                       className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100"
                     >
-                      Edit
+                      {t("common.edit")}
                     </Link>
                     {!isAdmin && (
                       <button
@@ -144,7 +156,7 @@ export function EmployeesPage() {
                             : "rounded-lg bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-600 hover:bg-emerald-100"
                         }
                       >
-                        {u.active ? "Deactivate" : "Activate"}
+                        {u.active ? t("auth.employeesPage.deactivate") : t("auth.employeesPage.activate")}
                       </button>
                     )}
                   </div>

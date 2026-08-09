@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { PaymentInput } from "../../lib/ipc/bindings";
+import { useT } from "../../i18n/useT";
 
 function formatCents(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
@@ -18,6 +19,7 @@ export function TenderModal({
   onConfirm: (payments: PaymentInput[]) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const [cashDollars, setCashDollars] = useState((totalCents / 100).toFixed(2));
   const [cardDollars, setCardDollars] = useState("");
 
@@ -37,12 +39,12 @@ export function TenderModal({
   return (
     <div className="fixed inset-0 flex items-center justify-center bg-black/60">
       <div className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6 shadow-lg">
-        <h2 className="text-lg font-semibold text-slate-900">Tender</h2>
+        <h2 className="text-lg font-semibold text-slate-900">{t("checkout.tender.title")}</h2>
         <p className="mt-1 text-2xl font-bold text-blue-600">{formatCents(totalCents)}</p>
 
         <div className="mt-4 flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm text-slate-700">
-            Cash
+            {t("checkout.tender.cash")}
             <input
               type="number"
               step="0.01"
@@ -54,7 +56,7 @@ export function TenderModal({
             />
           </label>
           <label className="flex flex-col gap-1 text-sm text-slate-700">
-            Card (manual)
+            {t("checkout.tender.cardManual")}
             <input
               type="number"
               step="0.01"
@@ -67,7 +69,7 @@ export function TenderModal({
         </div>
 
         <div className="mt-4 flex items-center justify-between text-sm text-slate-500">
-          <span>Change due</span>
+          <span>{t("checkout.tender.changeDue")}</span>
           <span>{formatCents(changeDueCents)}</span>
         </div>
 
@@ -79,14 +81,14 @@ export function TenderModal({
             disabled={submitting}
             className="flex-1 rounded bg-slate-100 px-4 py-2 font-medium text-slate-700 hover:bg-slate-200 disabled:opacity-50"
           >
-            Cancel
+            {t("checkout.tender.cancel")}
           </button>
           <button
             onClick={handleConfirm}
             disabled={!isSufficient || submitting}
             className="flex-1 rounded bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-500 disabled:opacity-50"
           >
-            {submitting ? "Charging…" : "Confirm"}
+            {submitting ? t("checkout.tender.charging") : t("checkout.tender.confirm")}
           </button>
         </div>
       </div>

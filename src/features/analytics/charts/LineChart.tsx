@@ -1,3 +1,5 @@
+import { useT } from "../../../i18n/useT";
+
 interface Point {
   label: string;
   value: number;
@@ -6,8 +8,9 @@ interface Point {
 /** A minimal single-series line chart: thin 2px stroke, rounded data-end dot,
  * recessive gridlines, muted axis labels. No dependency. */
 export function LineChart({ data, height = 220 }: { data: Point[]; height?: number }) {
+  const t = useT();
   if (data.length === 0) {
-    return <p className="text-sm text-slate-400">No data yet.</p>;
+    return <p className="text-sm text-slate-400">{t("analytics.chart.noData")}</p>;
   }
 
   const width = 640;
@@ -28,7 +31,7 @@ export function LineChart({ data, height = 220 }: { data: Point[]; height?: numb
   const gridLines = [0, 0.25, 0.5, 0.75, 1];
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label="Monthly sales trend">
+    <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={t("analytics.chart.monthlyTrendAria")}>
       {gridLines.map((t) => {
         const y = padding.top + innerH * (1 - t);
         return (

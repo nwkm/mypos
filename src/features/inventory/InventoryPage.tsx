@@ -11,10 +11,12 @@ import { usePagination } from "../../components/ui/usePagination";
 import { formatMoney } from "../../lib/format";
 import type { StockLevel } from "../../lib/ipc/bindings";
 import { useAdjustStock, useInventorySummary, useReceiveStock, useStockLevels } from "./hooks";
+import { useT } from "../../i18n/useT";
 
 export function InventoryPage() {
+  const t = useT();
   const session = useAuthStore((s) => s.session);
-  usePageHeader("Inventory");
+  usePageHeader(t("inventory.page.title"));
 
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebouncedValue(query, 200);
@@ -39,29 +41,29 @@ export function InventoryPage() {
   return (
     <div className="flex flex-col gap-4 p-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Products" value={summary?.total_products ?? "—"} />
-        <StatCard label="Low Stock" value={summary?.low_stock ?? "—"} tone="warning" />
-        <StatCard label="Out of Stock" value={summary?.out_of_stock ?? "—"} tone="danger" />
-        <StatCard label="Stock Value" value={summary ? formatMoney(summary.stock_value_cents) : "—"} />
+        <StatCard label={t("inventory.page.totalProducts")} value={summary?.total_products ?? "—"} />
+        <StatCard label={t("inventory.page.lowStock")} value={summary?.low_stock ?? "—"} tone="warning" />
+        <StatCard label={t("inventory.page.outOfStock")} value={summary?.out_of_stock ?? "—"} tone="danger" />
+        <StatCard label={t("inventory.page.stockValue")} value={summary ? formatMoney(summary.stock_value_cents) : "—"} />
       </div>
 
       <PageCard>
-        <SearchFilterBar value={query} onChange={setQuery} placeholder="Search products…" />
+        <SearchFilterBar value={query} onChange={setQuery} placeholder={t("inventory.page.searchPlaceholder")} />
         {levelsQuery.isLoading ? (
-          <p className="text-sm text-slate-400">Loading stock levels…</p>
+          <p className="text-sm text-slate-400">{t("inventory.page.loading")}</p>
         ) : filtered.length === 0 ? (
-          <p className="text-sm text-slate-400">No products in the catalog yet.</p>
+          <p className="text-sm text-slate-400">{t("inventory.page.noProducts")}</p>
         ) : (
           <>
             <table className="w-full border-separate border-spacing-0 text-left text-sm">
               <thead className="bg-slate-100 text-slate-500">
                 <tr>
-                  <th className="px-3 py-2 font-medium first:pl-3">Product</th>
-                  <th className="px-3 py-2 font-medium">Category</th>
-                  <th className="px-3 py-2 text-right font-medium">Stock</th>
-                  <th className="px-3 py-2 text-right font-medium">Threshold</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2 font-medium last:pr-3">Action</th>
+                  <th className="px-3 py-2 font-medium first:pl-3">{t("inventory.page.colProduct")}</th>
+                  <th className="px-3 py-2 font-medium">{t("inventory.page.colCategory")}</th>
+                  <th className="px-3 py-2 text-right font-medium">{t("inventory.page.colStock")}</th>
+                  <th className="px-3 py-2 text-right font-medium">{t("inventory.page.colThreshold")}</th>
+                  <th className="px-3 py-2 font-medium">{t("inventory.page.colStatus")}</th>
+                  <th className="px-3 py-2 font-medium last:pr-3">{t("inventory.page.colAction")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -87,6 +89,7 @@ export function InventoryPage() {
 }
 
 function InventoryRow({ level, storeId }: { level: StockLevel; storeId: string }) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   const [receiveQty, setReceiveQty] = useState("");
   const [adjustQty, setAdjustQty] = useState("");
@@ -127,11 +130,15 @@ function InventoryRow({ level, storeId }: { level: StockLevel; storeId: string }
         <td className="px-3 py-3 text-right font-semibold text-slate-900">{level.qty_on_hand}</td>
         <td className="px-3 py-3 text-right text-slate-500">{level.low_stock_threshold}</td>
         <td className="px-3 py-3">
-          <StatusPill status={status === "ok" ? "OK" : status === "low" ? "Low" : "Out"} />
+          <StatusPill
+            status={
+              status === "ok" ? t("inventory.status.ok") : status === "low" ? t("inventory.status.low") : t("inventory.status.out")
+            }
+          />
         </td>
         <td className="px-3 py-3 last:pr-1">
           <button onClick={() => setExpanded((v) => !v)} className="font-medium text-blue-600 hover:underline">
-            Adjust
+            {t("inventory.page.adjust")}
           </button>
         </td>
       </tr>
@@ -145,7 +152,7 @@ function InventoryRow({ level, storeId }: { level: StockLevel; storeId: string }
                   min="1"
                   value={receiveQty}
                   onChange={(e) => setReceiveQty(e.target.value)}
-                  placeholder="qty"
+                  placeholder={t("inventory.page.receiveQtyPlaceholder")}
                   className="h-8 w-20 rounded border border-slate-300 bg-white px-2 text-sm"
                 />
                 <button
@@ -153,7 +160,7 @@ function InventoryRow({ level, storeId }: { level: StockLevel; storeId: string }
                   disabled={receive.isPending}
                   className="h-8 rounded bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-50"
                 >
-                  Receive
+                  {t("inventory.page.receive")}
                 </button>
               </div>
               <div className="flex items-center gap-1">
@@ -161,14 +168,14 @@ function InventoryRow({ level, storeId }: { level: StockLevel; storeId: string }
                   type="number"
                   value={adjustQty}
                   onChange={(e) => setAdjustQty(e.target.value)}
-                  placeholder="±qty"
+                  placeholder={t("inventory.page.adjustQtyPlaceholder")}
                   className="h-8 w-20 rounded border border-slate-300 bg-white px-2 text-sm"
                 />
                 <input
                   type="text"
                   value={adjustReason}
                   onChange={(e) => setAdjustReason(e.target.value)}
-                  placeholder="reason"
+                  placeholder={t("inventory.page.reasonPlaceholder")}
                   className="h-8 w-32 rounded border border-slate-300 bg-white px-2 text-sm"
                 />
                 <button
@@ -176,7 +183,7 @@ function InventoryRow({ level, storeId }: { level: StockLevel; storeId: string }
                   disabled={adjust.isPending}
                   className="h-8 rounded bg-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-300 disabled:opacity-50"
                 >
-                  Apply
+                  {t("inventory.page.apply")}
                 </button>
               </div>
             </div>

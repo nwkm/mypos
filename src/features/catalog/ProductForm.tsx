@@ -8,6 +8,7 @@ import { FormField, inputClassName, textareaClassName } from "../../components/u
 import { useSuppliers } from "../suppliers/hooks";
 import { useCategories, useCreateProduct, useProductEditDetail, useTaxRates, useUpdateProduct } from "./hooks";
 import { catalogApi } from "./api";
+import { useT, type TKey } from "../../i18n/useT";
 
 /** Display-only reference rate for the KHR toggle next to Cost/Price —
  * amounts are always stored and submitted in USD cents. */
@@ -62,14 +63,14 @@ function CurrencyToggle({ value, onChange }: { value: Currency; onChange: (curre
 }
 
 const productFormSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  sku: z.string().min(1, "SKU is required"),
+  name: z.string().min(1, "catalog.form.nameRequired"),
+  sku: z.string().min(1, "catalog.form.skuRequired"),
   barcode: z.string().optional(),
   categoryId: z.string().optional(),
   supplierId: z.string().optional(),
   description: z.string().optional(),
   costDollars: z.coerce.number().nonnegative().default(0),
-  priceDollars: z.coerce.number().nonnegative("Price must be 0 or more"),
+  priceDollars: z.coerce.number().nonnegative("catalog.form.priceMustBePositive"),
   taxRateId: z.string().optional(),
   stockQty: z.coerce.number().int().nonnegative().default(0),
   lowStockThreshold: z.coerce.number().int().nonnegative().default(0),
@@ -79,6 +80,7 @@ type ProductFormInput = z.input<typeof productFormSchema>;
 type ProductFormValues = z.output<typeof productFormSchema>;
 
 export function ProductForm({ storeId, productId }: { storeId: string; productId?: string }) {
+  const t = useT();
   const navigate = useNavigate();
   const isEdit = !!productId;
   const categoriesQuery = useCategories(storeId);
@@ -191,7 +193,7 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
   const mutation = isEdit ? updateProduct : createProduct;
 
   if (isEdit && editDetailQuery.isLoading) {
-    return <p className="text-sm text-slate-400">Loading product…</p>;
+    return <p className="text-sm text-slate-400">{t("catalog.form.loadingProduct")}</p>;
   }
 
   return (
@@ -204,17 +206,17 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
           {imagePreviewUrl ? (
             <img
               src={imagePreviewUrl}
-              alt="Product preview"
+              alt={t("catalog.form.previewAlt")}
               className="h-[200px] w-[200px] rounded-lg border border-slate-200 object-cover"
             />
           ) : (
             <div className="flex h-[200px] w-[200px] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 text-slate-400">
               <ImagePlaceholderIcon />
-              <span className="text-xs">No image</span>
+              <span className="text-xs">{t("catalog.form.noImage")}</span>
             </div>
           )}
           <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100">
-            Choose file
+            {t("catalog.form.chooseFile")}
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"
@@ -228,7 +230,7 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
               <button
                 type="button"
                 onClick={() => setImageFile(null)}
-                title="Remove selected image"
+                title={t("catalog.form.removeImage")}
                 className="text-sm font-bold text-red-500 hover:text-red-700"
               >
                 ✕
@@ -240,29 +242,29 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
 
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-[2fr_0.5fr_1fr]">
-            <FormField label="Name">
+            <FormField label={t("catalog.form.name")}>
               <input {...register("name")} className={inputClassName} />
-              {errors.name && <span className="text-xs text-red-600">{errors.name.message}</span>}
+              {errors.name && <span className="text-xs text-red-600">{t(errors.name.message as TKey)}</span>}
             </FormField>
 
-            <FormField label="SKU">
+            <FormField label={t("catalog.form.sku")}>
               <input {...register("sku")} className={inputClassName} />
-              {errors.sku && <span className="text-xs text-red-600">{errors.sku.message}</span>}
+              {errors.sku && <span className="text-xs text-red-600">{t(errors.sku.message as TKey)}</span>}
             </FormField>
 
-            <FormField label="Barcode">
+            <FormField label={t("catalog.form.barcode")}>
               <input {...register("barcode")} className={inputClassName} />
             </FormField>
           </div>
 
-          <FormField label="Description">
+          <FormField label={t("catalog.form.description")}>
             <textarea {...register("description")} rows={2} className={textareaClassName} />
           </FormField>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <FormField label="Category">
+            <FormField label={t("catalog.form.category")}>
               <select {...register("categoryId")} className={inputClassName}>
-                <option value="">----------</option>
+                <option value="">{t("catalog.form.none")}</option>
                 {(categoriesQuery.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -271,9 +273,9 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
               </select>
             </FormField>
 
-            <FormField label="Supplier">
+            <FormField label={t("catalog.form.supplier")}>
               <select {...register("supplierId")} className={inputClassName}>
-                <option value="">----------</option>
+                <option value="">{t("catalog.form.none")}</option>
                 {(suppliersQuery.data ?? []).map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -282,41 +284,43 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
               </select>
             </FormField>
 
-            <FormField label="Tax rate">
+            <FormField label={t("catalog.form.taxRate")}>
               <select {...register("taxRateId")} className={inputClassName}>
-                <option value="">None</option>
-                {(taxRatesQuery.data ?? []).map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({(t.rate_bps / 100).toFixed(2)}%)
+                <option value="">{t("catalog.form.noTax")}</option>
+                {(taxRatesQuery.data ?? []).map((rate) => (
+                  <option key={rate.id} value={rate.id}>
+                    {rate.name} ({(rate.rate_bps / 100).toFixed(2)}%)
                   </option>
                 ))}
               </select>
             </FormField>
 
-            <FormField label="Currency">
+            <FormField label={t("catalog.form.currency")}>
               <CurrencyToggle value={currency} onChange={setCurrency} />
             </FormField>
 
-            <FormField label="Cost price">
+            <FormField label={t("catalog.form.costPrice")}>
               <input type="number" step="0.01" min="0" {...register("costDollars")} className={inputClassName} />
               {currency === "KHR" && (
                 <span className="text-xs text-slate-400">≈ {formatKhr(Number(costDollars) || 0)}</span>
               )}
             </FormField>
 
-            <FormField label="Price">
+            <FormField label={t("catalog.form.price")}>
               <input type="number" step="0.01" min="0" {...register("priceDollars")} className={inputClassName} />
-              {errors.priceDollars && <span className="text-xs text-red-600">{errors.priceDollars.message}</span>}
+              {errors.priceDollars && (
+                <span className="text-xs text-red-600">{t(errors.priceDollars.message as TKey)}</span>
+              )}
               {currency === "KHR" && (
                 <span className="text-xs text-slate-400">≈ {formatKhr(Number(priceDollars) || 0)}</span>
               )}
             </FormField>
 
-            <FormField label="Stock quantity">
+            <FormField label={t("catalog.form.stockQty")}>
               <input type="number" min="0" {...register("stockQty")} className={inputClassName} />
             </FormField>
 
-            <FormField label="Low stock threshold">
+            <FormField label={t("catalog.form.lowStockThreshold")}>
               <input type="number" min="0" {...register("lowStockThreshold")} className={inputClassName} />
             </FormField>
           </div>
@@ -329,14 +333,14 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
           disabled={isSubmitting}
           className="rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
         >
-          {isSubmitting ? "Saving…" : isEdit ? "Save changes" : "Save product"}
+          {isSubmitting ? t("common.saving") : isEdit ? t("catalog.form.saveChanges") : t("catalog.form.saveProduct")}
         </button>
         <button
           type="button"
           onClick={() => window.history.back()}
           className="rounded-lg border border-slate-300 px-5 py-2.5 font-semibold text-slate-600 hover:bg-slate-50"
         >
-          Cancel
+          {t("common.cancel")}
         </button>
         {mutation.isError && <p className="text-sm text-red-600">{(mutation.error as Error).message}</p>}
       </div>

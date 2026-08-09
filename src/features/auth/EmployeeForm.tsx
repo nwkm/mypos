@@ -5,6 +5,7 @@ import { PageCard } from "../../components/ui/PageCard";
 import { FormField, inputClassName } from "../../components/ui/FormField";
 import { formatKhPhoneInput, isValidKhPhone } from "../../lib/phone";
 import { useCreateEmployee, useEmployees, useRoles, useUpdateEmployee } from "./employeesApi";
+import { useT, type TKey } from "../../i18n/useT";
 
 interface EmployeeFormValues {
   displayName: string;
@@ -31,6 +32,7 @@ const EMPTY_VALUES: EmployeeFormValues = {
 };
 
 export function EmployeeForm({ userId }: { userId?: string }) {
+  const t = useT();
   const navigate = useNavigate();
   const isEdit = !!userId;
 
@@ -68,11 +70,11 @@ export function EmployeeForm({ userId }: { userId?: string }) {
 
   async function onSubmit(values: EmployeeFormValues) {
     if (!isEdit && !values.pin.trim()) {
-      setError("pin", { message: "PIN is required" });
+      setError("pin", { message: "auth.form.pinRequired" });
       return;
     }
     if (values.phone.trim() && !isValidKhPhone(values.phone.trim())) {
-      setError("phone", { message: "Enter a valid Cambodian number: 0XX XXX XXX or 0XX XXX XXXX" });
+      setError("phone", { message: "auth.form.invalidPhone" });
       return;
     }
 
@@ -108,7 +110,7 @@ export function EmployeeForm({ userId }: { userId?: string }) {
     return (
       <div className="p-6">
         <PageCard className="max-w-3xl">
-          <p className="text-sm text-slate-400">Loading employee…</p>
+          <p className="text-sm text-slate-400">{t("auth.form.loadingEmployee")}</p>
         </PageCard>
       </div>
     );
@@ -118,27 +120,27 @@ export function EmployeeForm({ userId }: { userId?: string }) {
     <div className="p-6">
       <PageCard className="max-w-3xl">
         <form onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField label="Full name">
+          <FormField label={t("auth.form.fullName")}>
             <input {...register("displayName")} className={inputClassName} />
           </FormField>
-          <FormField label="Username">
+          <FormField label={t("auth.form.username")}>
             <input {...register("username")} className={inputClassName} />
           </FormField>
-          <FormField label="Email">
+          <FormField label={t("common.email")}>
             <input {...register("email")} className={inputClassName} />
           </FormField>
-          <FormField label="Phone">
+          <FormField label={t("common.phone")}>
             <input
               {...register("phone")}
               onChange={(e) => setValue("phone", formatKhPhoneInput(e.target.value))}
-              placeholder="0XX XXX XXX"
+              placeholder={t("auth.form.phonePlaceholder")}
               className={inputClassName}
             />
-            {errors.phone && <span className="text-xs text-red-600">{errors.phone.message}</span>}
+            {errors.phone && <span className="text-xs text-red-600">{t(errors.phone.message as TKey)}</span>}
           </FormField>
-          <FormField label="Role">
+          <FormField label={t("auth.form.role")}>
             <select {...register("roleId")} className={inputClassName}>
-              <option value="">Select a role…</option>
+              <option value="">{t("auth.form.selectRole")}</option>
               {(rolesQuery.data ?? []).map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name}
@@ -147,14 +149,14 @@ export function EmployeeForm({ userId }: { userId?: string }) {
             </select>
           </FormField>
           {!isEdit && (
-            <FormField label="PIN">
+            <FormField label={t("auth.form.pin")}>
               <input {...register("pin")} inputMode="numeric" className={inputClassName} />
-              {errors.pin && <span className="text-xs text-red-600">{errors.pin.message}</span>}
+              {errors.pin && <span className="text-xs text-red-600">{t(errors.pin.message as TKey)}</span>}
             </FormField>
           )}
-          <FormField label="Reports to (Manager)">
+          <FormField label={t("auth.form.reportsTo")}>
             <select {...register("managerId")} className={inputClassName}>
-              <option value="">----------</option>
+              <option value="">{t("auth.form.none")}</option>
               {(employeesQuery.data ?? [])
                 .filter((u) => u.id !== userId)
                 .map((u) => (
@@ -164,10 +166,10 @@ export function EmployeeForm({ userId }: { userId?: string }) {
                 ))}
             </select>
           </FormField>
-          <FormField label="Employee code">
+          <FormField label={t("auth.form.employeeCode")}>
             <input {...register("employeeCode")} className={inputClassName} />
           </FormField>
-          <FormField label="Hire date">
+          <FormField label={t("auth.form.hireDate")}>
             <input type="date" {...register("hireDate")} className={inputClassName} />
           </FormField>
 
@@ -177,14 +179,14 @@ export function EmployeeForm({ userId }: { userId?: string }) {
               disabled={isSubmitting}
               className="rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
             >
-              {isSubmitting ? "Saving…" : isEdit ? "Save changes" : "Create account"}
+              {isSubmitting ? t("common.saving") : isEdit ? t("auth.form.saveChanges") : t("auth.form.createAccount")}
             </button>
             <button
               type="button"
               onClick={() => window.history.back()}
               className="rounded-lg border border-slate-300 px-5 py-2.5 font-semibold text-slate-600 hover:bg-slate-50"
             >
-              Cancel
+              {t("common.cancel")}
             </button>
             {mutation.isError && <p className="text-sm text-red-600">{(mutation.error as Error).message}</p>}
           </div>

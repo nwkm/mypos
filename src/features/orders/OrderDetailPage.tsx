@@ -9,8 +9,10 @@ import { InvoiceModal } from "../checkout/InvoiceModal";
 import { invoiceDataFromOrderDetail } from "../checkout/invoiceData";
 import { useDefaultStore } from "../catalog/hooks";
 import { useOrderDetail, useRefundOrder } from "./hooks";
+import { useT } from "../../i18n/useT";
 
 export function OrderDetailPage() {
+  const t = useT();
   const { saleId } = useParams({ from: "/_app/orders/$saleId" });
   const detailQuery = useOrderDetail(saleId);
   const refundOrder = useRefundOrder();
@@ -20,21 +22,23 @@ export function OrderDetailPage() {
   const detail = detailQuery.data;
 
   usePageHeader(
-    detail ? `Order ${formatOrderNumber(detail.sale.created_at)}` : "Order",
+    detail
+      ? t("orders.detail.orderTitle", { number: formatOrderNumber(detail.sale.created_at) })
+      : t("orders.detail.orderFallback"),
     <Link
       to="/orders"
       className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-blue-600 hover:bg-blue-50"
     >
-      ← Return
+      {t("orders.detail.return")}
     </Link>,
   );
 
   if (detailQuery.isLoading) {
-    return <p className="p-6 text-sm text-slate-400">Loading…</p>;
+    return <p className="p-6 text-sm text-slate-400">{t("orders.detail.loading")}</p>;
   }
 
   if (!detail) {
-    return <p className="p-6 text-sm text-slate-400">Order not found.</p>;
+    return <p className="p-6 text-sm text-slate-400">{t("orders.detail.notFound")}</p>;
   }
 
   const { sale, lines, payments } = detail;
@@ -47,10 +51,10 @@ export function OrderDetailPage() {
         <table className="w-full border-separate border-spacing-0 text-left text-sm">
           <thead className="text-slate-500">
             <tr>
-              <th className="px-3 pb-2 font-medium first:pl-1">Item</th>
-              <th className="px-3 pb-2 text-right font-medium">Qty</th>
-              <th className="px-3 pb-2 text-right font-medium">Price</th>
-              <th className="px-3 pb-2 text-right font-medium last:pr-1">Total</th>
+              <th className="px-3 pb-2 font-medium first:pl-1">{t("orders.detail.colItem")}</th>
+              <th className="px-3 pb-2 text-right font-medium">{t("common.quantity")}</th>
+              <th className="px-3 pb-2 text-right font-medium">{t("common.price")}</th>
+              <th className="px-3 pb-2 text-right font-medium last:pr-1">{t("common.total")}</th>
             </tr>
           </thead>
           <tbody>
@@ -68,15 +72,15 @@ export function OrderDetailPage() {
         <div className="mt-4 flex justify-end border-t border-slate-200 pt-3">
           <div className="w-1/2 space-y-1 text-sm">
             <div className="flex justify-between text-slate-500">
-              <span>Subtotal</span>
+              <span>{t("orders.detail.subtotal")}</span>
               <span>{formatMoney(sale.subtotal_cents)}</span>
             </div>
             <div className="flex justify-between text-slate-500">
-              <span>Tax</span>
+              <span>{t("orders.detail.tax")}</span>
               <span>{formatMoney(sale.tax_cents)}</span>
             </div>
             <div className="flex justify-between pt-2 text-base font-bold text-slate-900">
-              <span>Total</span>
+              <span>{t("orders.detail.total")}</span>
               <span>{formatMoney(sale.total_cents)}</span>
             </div>
           </div>
@@ -85,28 +89,28 @@ export function OrderDetailPage() {
 
       <div className="flex flex-col gap-4">
         <PageCard>
-          <h2 className="mb-3 text-base font-semibold text-slate-900">Details</h2>
+          <h2 className="mb-3 text-base font-semibold text-slate-900">{t("orders.detail.details")}</h2>
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <dt className="text-slate-500">Status</dt>
+              <dt className="text-slate-500">{t("orders.detail.status")}</dt>
               <dd>
                 <StatusPill status={sale.status} />
               </dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-slate-500">Customer</dt>
-              <dd className="font-medium text-slate-900">{detail.customer_name ?? "Walk-in"}</dd>
+              <dt className="text-slate-500">{t("orders.detail.customer")}</dt>
+              <dd className="font-medium text-slate-900">{detail.customer_name ?? t("orders.page.walkIn")}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-slate-500">Cashier</dt>
+              <dt className="text-slate-500">{t("orders.detail.cashier")}</dt>
               <dd className="font-medium text-slate-900">{detail.cashier_name}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-slate-500">Date</dt>
+              <dt className="text-slate-500">{t("orders.detail.date")}</dt>
               <dd className="font-medium text-slate-900">{formatDateTime(sale.created_at)}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-slate-500">Paid</dt>
+              <dt className="text-slate-500">{t("orders.detail.paid")}</dt>
               <dd className="font-bold text-slate-900">{formatMoney(paid)}</dd>
             </div>
           </dl>
@@ -114,19 +118,19 @@ export function OrderDetailPage() {
             onClick={() => setShowInvoice(true)}
             className="mt-4 w-full rounded-lg bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-100"
           >
-            View Invoice
+            {t("orders.detail.viewInvoice")}
           </button>
         </PageCard>
 
         <PageCard>
-          <h2 className="mb-3 text-base font-semibold text-slate-900">Actions</h2>
+          <h2 className="mb-3 text-base font-semibold text-slate-900">{t("orders.detail.actions")}</h2>
           <button
             onClick={() => setShowConfirm(true)}
             disabled={isVoided || refundOrder.isPending}
-            title={isVoided ? "This order was already refunded" : undefined}
+            title={isVoided ? t("orders.detail.alreadyRefunded") : undefined}
             className="w-full rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
           >
-            {isVoided ? "Refunded" : "Refund Order"}
+            {isVoided ? t("orders.detail.refunded") : t("orders.detail.refundOrder")}
           </button>
           {refundOrder.isError && (
             <p className="mt-2 text-sm text-red-600">{(refundOrder.error as Error).message}</p>
@@ -137,16 +141,16 @@ export function OrderDetailPage() {
       {showConfirm && (
         <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-sm rounded-lg bg-white p-5 shadow-lg">
-            <h3 className="text-base font-semibold text-slate-900">Refund this order?</h3>
+            <h3 className="text-base font-semibold text-slate-900">{t("orders.detail.confirmTitle")}</h3>
             <p className="mt-2 text-sm text-slate-500">
-              This will mark {formatOrderNumber(sale.created_at)} as voided. This can't be undone.
+              {t("orders.detail.confirmMessage", { number: formatOrderNumber(sale.created_at) })}
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
                 onClick={() => setShowConfirm(false)}
                 className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
               >
-                No
+                {t("orders.detail.no")}
               </button>
               <button
                 onClick={async () => {
@@ -156,7 +160,7 @@ export function OrderDetailPage() {
                 disabled={refundOrder.isPending}
                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50"
               >
-                {refundOrder.isPending ? "Refunding…" : "Yes, refund"}
+                {refundOrder.isPending ? t("orders.detail.refunding") : t("orders.detail.yesRefund")}
               </button>
             </div>
           </div>

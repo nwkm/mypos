@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { PaginationControls } from "./PaginationControls";
 import { usePagination } from "./usePagination";
+import { useT } from "../../i18n/useT";
 
 export interface DataTableColumn<T> {
   header: string;
@@ -26,7 +27,7 @@ export function DataTable<T>({
   rows,
   rowKey,
   loading,
-  emptyMessage = "Nothing to show yet.",
+  emptyMessage,
   tint = "slate",
   rowClassName,
   page: controlledPageValue,
@@ -44,6 +45,7 @@ export function DataTable<T>({
   page?: number;
   onPageChange?: (page: number) => void;
 }) {
+  const t = useT();
   const controlledPage =
     controlledPageValue !== undefined && onPageChange
       ? { page: controlledPageValue, setPage: onPageChange }
@@ -54,11 +56,11 @@ export function DataTable<T>({
   );
 
   if (loading) {
-    return <p className="px-1 py-8 text-sm text-slate-400">Loading…</p>;
+    return <p className="px-1 py-8 text-sm text-slate-400">{t("common.table.loading")}</p>;
   }
 
   if (rows.length === 0) {
-    return <p className="px-1 py-8 text-sm text-slate-400">{emptyMessage}</p>;
+    return <p className="px-1 py-8 text-sm text-slate-400">{emptyMessage ?? t("common.table.nothingToShow")}</p>;
   }
 
   return (

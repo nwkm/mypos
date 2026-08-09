@@ -16,6 +16,6 @@ describe("App shell", () => {
         <RouterProvider router={router} />
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole("heading", { name: "Who's clocking in?" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "នរណាកំពុងចូលធ្វើការ?" })).toBeInTheDocument();
   });
 });

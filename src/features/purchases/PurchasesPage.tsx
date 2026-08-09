@@ -10,6 +10,7 @@ import { useProductsAdmin } from "../catalog/hooks";
 import { useSuppliers } from "../suppliers/hooks";
 import { useCreatePurchaseOrder, usePurchaseOrders, useReceivePurchaseOrder } from "./hooks";
 import type { PurchaseOrderSummary } from "../../lib/ipc/bindings";
+import { useT } from "../../i18n/useT";
 
 interface DraftLine {
   variantId: string;
@@ -18,6 +19,7 @@ interface DraftLine {
 }
 
 export function PurchasesPage() {
+  const t = useT();
   const session = useAuthStore((s) => s.session);
   const [showForm, setShowForm] = useState(false);
 
@@ -32,12 +34,12 @@ export function PurchasesPage() {
   const [lines, setLines] = useState<DraftLine[]>([]);
 
   usePageHeader(
-    "Purchase Orders",
+    t("purchases.page.title"),
     <button
       onClick={() => setShowForm((v) => !v)}
       className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-blue-600 hover:bg-blue-50"
     >
-      {showForm ? "Close" : "+ New Purchase"}
+      {showForm ? t("purchases.page.close") : t("purchases.page.newPurchase")}
     </button>,
   );
 
@@ -77,11 +79,11 @@ export function PurchasesPage() {
     <div className="flex flex-col gap-4 p-6">
       {showForm && (
         <PageCard>
-          <h2 className="mb-4 text-base font-semibold text-slate-900">New Purchase Order</h2>
+          <h2 className="mb-4 text-base font-semibold text-slate-900">{t("purchases.page.newPoTitle")}</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField label="Supplier">
+            <FormField label={t("purchases.page.supplier")}>
               <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)} className={inputClassName}>
-                <option value="">----------</option>
+                <option value="">{t("purchases.page.none")}</option>
                 {(suppliersQuery.data ?? []).map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -89,11 +91,11 @@ export function PurchasesPage() {
                 ))}
               </select>
             </FormField>
-            <FormField label="Reference">
+            <FormField label={t("purchases.page.reference")}>
               <input
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
-                placeholder="PO-1003"
+                placeholder={t("purchases.page.referencePlaceholder")}
                 className={inputClassName}
               />
             </FormField>
@@ -101,13 +103,13 @@ export function PurchasesPage() {
 
           <div className="mt-4">
             <div className="mb-2 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-700">Lines</h3>
+              <h3 className="text-sm font-semibold text-slate-700">{t("purchases.page.lines")}</h3>
               <button onClick={addLine} className="text-sm font-medium text-blue-600 hover:underline">
-                + Add line
+                {t("purchases.page.addLine")}
               </button>
             </div>
             {lines.length === 0 ? (
-              <p className="text-sm text-slate-400">No lines yet.</p>
+              <p className="text-sm text-slate-400">{t("purchases.page.noLines")}</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {lines.map((line, i) => (
@@ -128,7 +130,7 @@ export function PurchasesPage() {
                       min="1"
                       value={line.qty}
                       onChange={(e) => updateLine(i, { qty: Number(e.target.value) })}
-                      placeholder="Qty"
+                      placeholder={t("purchases.page.qtyPlaceholder")}
                       className={`${inputClassName} w-20`}
                     />
                     <input
@@ -137,7 +139,7 @@ export function PurchasesPage() {
                       min="0"
                       value={line.unitCostCents / 100}
                       onChange={(e) => updateLine(i, { unitCostCents: Math.round(Number(e.target.value) * 100) })}
-                      placeholder="Unit cost"
+                      placeholder={t("purchases.page.unitCostPlaceholder")}
                       className={`${inputClassName} w-28`}
                     />
                     <button onClick={() => removeLine(i)} className="text-slate-400 hover:text-red-600">
@@ -154,7 +156,7 @@ export function PurchasesPage() {
             disabled={createPo.isPending}
             className="mt-4 rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
           >
-            {createPo.isPending ? "Saving…" : "Create purchase order"}
+            {createPo.isPending ? t("common.saving") : t("purchases.page.createPo")}
           </button>
           {createPo.isError && <p className="mt-2 text-sm text-red-600">{(createPo.error as Error).message}</p>}
         </PageCard>
@@ -166,14 +168,17 @@ export function PurchasesPage() {
           loading={purchasesQuery.isLoading}
           rows={purchasesQuery.data ?? []}
           rowKey={(o) => o.id}
-          emptyMessage="No purchase orders yet."
+          emptyMessage={t("purchases.page.noPurchaseOrders")}
           columns={[
-            { header: "Reference", render: (o) => <span className="font-semibold text-slate-900">{o.reference}</span> },
-            { header: "Supplier", render: (o) => o.supplier_name },
-            { header: "Items", render: (o) => o.item_count },
-            { header: "Total", align: "right", render: (o) => formatMoney(o.total_cents) },
-            { header: "Status", render: (o) => <StatusPill status={o.status} /> },
-            { header: "Date", render: (o) => formatDate(o.created_at) },
+            {
+              header: t("purchases.page.colReference"),
+              render: (o) => <span className="font-semibold text-slate-900">{o.reference}</span>,
+            },
+            { header: t("purchases.page.supplier"), render: (o) => o.supplier_name },
+            { header: t("purchases.page.colItems"), render: (o) => o.item_count },
+            { header: t("common.total"), align: "right", render: (o) => formatMoney(o.total_cents) },
+            { header: t("common.status"), render: (o) => <StatusPill status={o.status} /> },
+            { header: t("purchases.page.colDate"), render: (o) => formatDate(o.created_at) },
             {
               header: "",
               align: "right",
@@ -184,7 +189,7 @@ export function PurchasesPage() {
                     disabled={receivePo.isPending}
                     className="font-medium text-emerald-600 hover:underline disabled:opacity-50"
                   >
-                    Receive
+                    {t("purchases.page.receive")}
                   </button>
                 ) : null,
             },

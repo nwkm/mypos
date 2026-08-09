@@ -11,8 +11,10 @@ import { formatMoney } from "../../lib/format";
 import { exportCsv } from "../../lib/exportCsv";
 import { useCustomers, useDeleteCustomer } from "./hooks";
 import type { CustomerWithStats } from "../../lib/ipc/bindings";
+import { useT } from "../../i18n/useT";
 
 export function CustomersPage() {
+  const t = useT();
   const session = useAuthStore((s) => s.session);
   const [query, setQuery] = useState("");
   const [pendingDelete, setPendingDelete] = useState<CustomerWithStats | null>(null);
@@ -21,13 +23,20 @@ export function CustomersPage() {
   const deleteCustomer = useDeleteCustomer(session?.store_id);
 
   usePageHeader(
-    "Customers",
+    t("customers.page.title"),
     <div className="flex items-center gap-2">
       <button
         onClick={() =>
           exportCsv(
             "customers.csv",
-            ["Name", "Phone", "Email", "Loyalty", "Orders", "Spent"],
+            [
+              t("customers.page.csvName"),
+              t("customers.page.csvPhone"),
+              t("customers.page.csvEmail"),
+              t("customers.page.csvLoyalty"),
+              t("customers.page.csvOrders"),
+              t("customers.page.csvSpent"),
+            ],
             (customersQuery.data ?? []).map((c) => [
               c.name,
               c.phone ?? "",
@@ -40,13 +49,13 @@ export function CustomersPage() {
         }
         className="rounded-lg bg-emerald-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-400"
       >
-        ↓ Excel
+        {t("customers.page.exportExcel")}
       </button>
       <Link
         to="/customers/new"
         className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-blue-600 hover:bg-blue-50"
       >
-        + New Customer
+        {t("customers.page.newCustomer")}
       </Link>
     </div>,
   );
@@ -56,30 +65,34 @@ export function CustomersPage() {
   return (
     <div className="p-6">
       <PageCard>
-        <SearchFilterBar value={query} onChange={setQuery} placeholder="Search customers…" />
+        <SearchFilterBar value={query} onChange={setQuery} placeholder={t("customers.page.searchPlaceholder")} />
 
         <DataTable<CustomerWithStats>
           tint="rose"
           loading={customersQuery.isLoading}
           rows={customersQuery.data ?? []}
           rowKey={(c) => c.id}
-          emptyMessage="No customers yet."
+          emptyMessage={t("customers.page.noCustomers")}
           columns={[
-            { header: "Name", render: (c) => <span className="font-semibold text-slate-900">{c.name}</span> },
-            { header: "Phone", render: (c) => c.phone ?? "—" },
-            { header: "Email", render: (c) => c.email ?? "—" },
+            { header: t("common.name"), render: (c) => <span className="font-semibold text-slate-900">{c.name}</span> },
+            { header: t("common.phone"), render: (c) => c.phone ?? "—" },
+            { header: t("common.email"), render: (c) => c.email ?? "—" },
             {
-              header: "Loyalty",
+              header: t("customers.page.colLoyalty"),
               render: (c) => (
                 <span className="rounded-full bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700">
-                  {c.loyalty_points} pts
+                  {t("customers.page.loyaltyPts", { points: c.loyalty_points })}
                 </span>
               ),
             },
-            { header: "Orders", align: "right", render: (c) => c.order_count },
-            { header: "Spent", align: "right", render: (c) => <span className="font-bold">{formatMoney(c.total_spent_cents)}</span> },
+            { header: t("customers.page.colOrders"), align: "right", render: (c) => c.order_count },
             {
-              header: "Actions",
+              header: t("customers.page.colSpent"),
+              align: "right",
+              render: (c) => <span className="font-bold">{formatMoney(c.total_spent_cents)}</span>,
+            },
+            {
+              header: t("common.actions"),
               align: "right",
               render: (c) => (
                 <div className="flex items-center justify-end gap-2">
@@ -88,13 +101,13 @@ export function CustomersPage() {
                     params={{ customerId: c.id }}
                     className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100"
                   >
-                    Edit
+                    {t("common.edit")}
                   </Link>
                   <button
                     onClick={() => setPendingDelete(c)}
                     className="rounded-lg bg-red-50 px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-100"
                   >
-                    Delete
+                    {t("common.delete")}
                   </button>
                 </div>
               ),
@@ -105,9 +118,9 @@ export function CustomersPage() {
 
       {pendingDelete && (
         <ConfirmDialog
-          title="Delete this customer?"
-          message={`This will remove ${pendingDelete.name} from your customer list. This can't be undone.`}
-          confirmLabel="Delete"
+          title={t("customers.page.deleteTitle")}
+          message={t("customers.page.deleteMessage", { name: pendingDelete.name })}
+          confirmLabel={t("common.delete")}
           pending={deleteCustomer.isPending}
           onCancel={() => setPendingDelete(null)}
           onConfirm={async () => {

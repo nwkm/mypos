@@ -1,4 +1,5 @@
 import { PAGE_SIZE_OPTIONS } from "./usePagination";
+import { useT } from "../../i18n/useT";
 
 export function PaginationControls({
   page,
@@ -17,6 +18,7 @@ export function PaginationControls({
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
 }) {
+  const t = useT();
   if (totalRows === 0) return null;
 
   const rangeStart = start + 1;
@@ -25,7 +27,7 @@ export function PaginationControls({
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-sm text-slate-500">
       <div className="flex items-center gap-2">
-        <span>Rows per page</span>
+        <span>{t("common.pagination.rowsPerPage")}</span>
         <select
           value={pageSize}
           onChange={(e) => onPageSizeChange(Number(e.target.value))}
@@ -40,26 +42,22 @@ export function PaginationControls({
       </div>
 
       <div className="flex items-center gap-3">
-        <span>
-          {rangeStart}–{rangeEnd} of {totalRows}
-        </span>
+        <span>{t("common.pagination.rangeOfTotal", { start: rangeStart, end: rangeEnd, total: totalRows })}</span>
         <div className="flex items-center gap-1">
           <button
             onClick={() => onPageChange(page - 1)}
             disabled={page <= 1}
             className="rounded-lg border border-slate-200 px-2 py-1 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Prev
+            {t("common.pagination.prev")}
           </button>
-          <span className="px-1 text-slate-600">
-            {page} / {totalPages}
-          </span>
+          <span className="px-1 text-slate-600">{t("common.pagination.pageOfTotal", { page, totalPages })}</span>
           <button
             onClick={() => onPageChange(page + 1)}
             disabled={page >= totalPages}
             className="rounded-lg border border-slate-200 px-2 py-1 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Next
+            {t("common.pagination.next")}
           </button>
         </div>
       </div>

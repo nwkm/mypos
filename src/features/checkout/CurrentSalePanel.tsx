@@ -1,6 +1,7 @@
 import { ShoppingCart } from "lucide-react";
 import type { CartTotals, CustomerWithStats } from "../../lib/ipc/bindings";
 import type { CartLineItem } from "../../stores/cartStore";
+import { useT } from "../../i18n/useT";
 
 function formatCents(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
@@ -27,19 +28,20 @@ export function CurrentSalePanel({
   customerId?: string | null;
   onCustomerChange?: (customerId: string | null) => void;
 }) {
+  const t = useT();
   return (
     <aside className="flex h-full min-h-0 flex-col rounded-lg border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
           <ShoppingCart size={18} />
-          Current Sale
+          {t("checkout.panel.title")}
         </h2>
         <button
           onClick={clear}
           disabled={lines.length === 0}
           className="text-xs font-medium text-slate-500 hover:text-red-600 disabled:opacity-40"
         >
-          Clear cart
+          {t("checkout.panel.clearCart")}
         </button>
       </div>
 
@@ -50,7 +52,7 @@ export function CurrentSalePanel({
             onChange={(e) => onCustomerChange(e.target.value || null)}
             className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700"
           >
-            <option value="">Walk-in customer</option>
+            <option value="">{t("checkout.panel.walkInCustomer")}</option>
             {(customers ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -63,9 +65,9 @@ export function CurrentSalePanel({
       <div className="flex-1 overflow-y-auto px-4 py-3">
         {lines.length === 0 ? (
           <p className="py-8 text-center text-sm text-slate-400">
-            No items yet.
+            {t("checkout.panel.noItems")}
             <br />
-            Tap a product to add it.
+            {t("checkout.panel.tapToAdd")}
           </p>
         ) : (
           <ul className="flex flex-col gap-3">
@@ -110,15 +112,15 @@ export function CurrentSalePanel({
 
       <div className="border-t border-slate-200 px-4 py-3">
         <div className="flex justify-between text-sm text-slate-500">
-          <span>Subtotal</span>
+          <span>{t("checkout.panel.subtotal")}</span>
           <span>{quote ? formatCents(quote.subtotal_cents) : "—"}</span>
         </div>
         <div className="mt-1 flex justify-between text-sm text-slate-500">
-          <span>Tax</span>
+          <span>{t("checkout.panel.tax")}</span>
           <span>{quote ? formatCents(quote.tax_cents) : "—"}</span>
         </div>
         <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
-          <span>Total</span>
+          <span>{t("checkout.panel.total")}</span>
           <span>{quote ? formatCents(quote.total_cents) : "—"}</span>
         </div>
 
@@ -128,14 +130,14 @@ export function CurrentSalePanel({
             disabled={!quote}
             className="rounded bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
           >
-            Cash
+            {t("checkout.panel.cash")}
           </button>
           <button
             onClick={onOpenTender}
             disabled={!quote}
             className="rounded bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
           >
-            Card
+            {t("checkout.panel.card")}
           </button>
         </div>
       </div>

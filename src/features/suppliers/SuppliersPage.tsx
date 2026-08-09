@@ -10,6 +10,7 @@ import { FormField, inputClassName } from "../../components/ui/FormField";
 import { formatKhPhoneInput, isValidKhPhone } from "../../lib/phone";
 import { useCreateSupplier, useDeleteSupplier, useSuppliers, useUpdateSupplier } from "./hooks";
 import type { SupplierWithCount } from "../../lib/ipc/bindings";
+import { useT } from "../../i18n/useT";
 
 interface SupplierFormState {
   id: string | null;
@@ -23,6 +24,7 @@ interface SupplierFormState {
 const EMPTY_FORM: SupplierFormState = { id: null, name: "", contactName: "", phone: "", email: "", address: "" };
 
 export function SuppliersPage() {
+  const t = useT();
   const session = useAuthStore((s) => s.session);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<SupplierFormState>(EMPTY_FORM);
@@ -39,7 +41,7 @@ export function SuppliersPage() {
   const mutation = isEdit ? updateSupplier : createSupplier;
 
   usePageHeader(
-    "Suppliers",
+    t("suppliers.page.title"),
     <button
       onClick={() => {
         setForm(EMPTY_FORM);
@@ -48,7 +50,7 @@ export function SuppliersPage() {
       }}
       className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-blue-600 hover:bg-blue-50"
     >
-      {showForm ? "Close" : "+ New Supplier"}
+      {showForm ? t("suppliers.page.close") : t("suppliers.page.newSupplier")}
     </button>,
   );
 
@@ -81,7 +83,7 @@ export function SuppliersPage() {
   async function handleSubmit() {
     if (!form.name.trim()) return;
     if (form.phone.trim() && !isValidKhPhone(form.phone.trim())) {
-      setPhoneError("Enter a valid Cambodian number: 0XX XXX XXX or 0XX XXX XXXX");
+      setPhoneError(t("suppliers.page.invalidPhone"));
       return;
     }
     setPhoneError(null);
@@ -112,23 +114,25 @@ export function SuppliersPage() {
     <div className="flex flex-col gap-4 p-6">
       {showForm && (
         <PageCard>
-          <h2 className="mb-4 text-base font-semibold text-slate-900">{isEdit ? "Edit Supplier" : "New Supplier"}</h2>
+          <h2 className="mb-4 text-base font-semibold text-slate-900">
+            {isEdit ? t("suppliers.page.editTitle") : t("suppliers.page.newTitle")}
+          </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField label="Name">
+            <FormField label={t("common.name")}>
               <input
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 className={inputClassName}
               />
             </FormField>
-            <FormField label="Contact name">
+            <FormField label={t("suppliers.page.contactName")}>
               <input
                 value={form.contactName}
                 onChange={(e) => setForm((f) => ({ ...f, contactName: e.target.value }))}
                 className={inputClassName}
               />
             </FormField>
-            <FormField label="Phone">
+            <FormField label={t("common.phone")}>
               <input
                 value={form.phone}
                 onChange={(e) => setForm((f) => ({ ...f, phone: formatKhPhoneInput(e.target.value) }))}
@@ -137,14 +141,14 @@ export function SuppliersPage() {
               />
               {phoneError && <span className="text-xs text-red-600">{phoneError}</span>}
             </FormField>
-            <FormField label="Email">
+            <FormField label={t("common.email")}>
               <input
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                 className={inputClassName}
               />
             </FormField>
-            <FormField label="Address" className="sm:col-span-2">
+            <FormField label={t("suppliers.page.address")} className="sm:col-span-2">
               <input
                 value={form.address}
                 onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
@@ -157,29 +161,32 @@ export function SuppliersPage() {
             disabled={mutation.isPending}
             className="mt-4 rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
           >
-            {mutation.isPending ? "Saving…" : isEdit ? "Save changes" : "Save supplier"}
+            {mutation.isPending ? t("common.saving") : isEdit ? t("common.save") : t("suppliers.page.saveSupplier")}
           </button>
           {mutation.isError && <p className="mt-2 text-sm text-red-600">{(mutation.error as Error).message}</p>}
         </PageCard>
       )}
 
       <PageCard>
-        <SearchFilterBar value={query} onChange={setQuery} placeholder="Search suppliers…" />
+        <SearchFilterBar value={query} onChange={setQuery} placeholder={t("suppliers.page.searchPlaceholder")} />
 
         <DataTable<SupplierWithCount>
           tint="emerald"
           loading={suppliersQuery.isLoading}
           rows={rows}
           rowKey={(s) => s.id}
-          emptyMessage="No suppliers yet."
+          emptyMessage={t("suppliers.page.noSuppliers")}
           columns={[
-            { header: "Supplier", render: (s) => <span className="font-semibold text-slate-900">{s.name}</span> },
-            { header: "Contact", render: (s) => s.contact_name ?? "—" },
-            { header: "Phone", render: (s) => s.phone ?? "—" },
-            { header: "Email", render: (s) => s.email ?? "—" },
-            { header: "Products", render: (s) => s.product_count },
             {
-              header: "Actions",
+              header: t("suppliers.page.colSupplier"),
+              render: (s) => <span className="font-semibold text-slate-900">{s.name}</span>,
+            },
+            { header: t("suppliers.page.colContact"), render: (s) => s.contact_name ?? "—" },
+            { header: t("common.phone"), render: (s) => s.phone ?? "—" },
+            { header: t("common.email"), render: (s) => s.email ?? "—" },
+            { header: t("suppliers.page.colProducts"), render: (s) => s.product_count },
+            {
+              header: t("common.actions"),
               align: "right",
               render: (s) => (
                 <div className="flex items-center justify-end gap-2">
@@ -187,13 +194,13 @@ export function SuppliersPage() {
                     onClick={() => startEdit(s)}
                     className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-100"
                   >
-                    Edit
+                    {t("common.edit")}
                   </button>
                   <button
                     onClick={() => setPendingDelete(s)}
                     className="rounded-lg bg-red-50 px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-100"
                   >
-                    Delete
+                    {t("common.delete")}
                   </button>
                 </div>
               ),
@@ -204,9 +211,9 @@ export function SuppliersPage() {
 
       {pendingDelete && (
         <ConfirmDialog
-          title="Delete this supplier?"
-          message={`This will remove ${pendingDelete.name} from your supplier list. This can't be undone.`}
-          confirmLabel="Delete"
+          title={t("suppliers.page.deleteTitle")}
+          message={t("suppliers.page.deleteMessage", { name: pendingDelete.name })}
+          confirmLabel={t("common.delete")}
           pending={deleteSupplier.isPending}
           onCancel={() => setPendingDelete(null)}
           onConfirm={async () => {

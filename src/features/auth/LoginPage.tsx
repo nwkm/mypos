@@ -3,10 +3,12 @@ import { useEffect, useState } from "react";
 import { useDefaultStore } from "../catalog/hooks";
 import type { User } from "../../lib/ipc/bindings";
 import { useEnsureDefaultAdmin, useLogin, useLoginCandidates } from "./hooks";
+import { useT } from "../../i18n/useT";
 
 const PIN_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
 
 export function LoginPage() {
+  const t = useT();
   const navigate = useNavigate();
   const storeQuery = useDefaultStore();
   const storeId = storeQuery.data?.id;
@@ -43,13 +45,13 @@ export function LoginPage() {
   }
 
   if (storeQuery.isLoading || candidatesQuery.isLoading) {
-    return <p className="p-6 text-slate-500">Loading…</p>;
+    return <p className="p-6 text-slate-500">{t("auth.login.loading")}</p>;
   }
 
   if (!selected) {
     return (
       <div className="mx-auto flex max-w-md flex-col gap-4 p-6">
-        <h1 className="text-center text-2xl font-semibold text-slate-900">Who's clocking in?</h1>
+        <h1 className="text-center text-2xl font-semibold text-slate-900">{t("auth.login.whosClockingIn")}</h1>
         <div className="grid grid-cols-2 gap-3">
           {(candidatesQuery.data ?? []).map((user) => (
             <button
@@ -62,7 +64,7 @@ export function LoginPage() {
           ))}
         </div>
         {(candidatesQuery.data ?? []).length === 0 && (
-          <p className="text-center text-sm text-slate-500">No users yet — provisioning…</p>
+          <p className="text-center text-sm text-slate-500">{t("auth.login.noUsersYet")}</p>
         )}
       </div>
     );
@@ -71,7 +73,7 @@ export function LoginPage() {
   return (
     <div className="mx-auto flex max-w-sm flex-col items-center gap-4 p-6">
       <h1 className="text-xl font-semibold text-slate-900">{selected.display_name}</h1>
-      <p className="text-sm text-slate-500">Enter PIN</p>
+      <p className="text-sm text-slate-500">{t("auth.login.enterPin")}</p>
 
       <div className="flex gap-2">
         {Array.from({ length: Math.max(pin.length, 4) }).map((_, i) => (
@@ -106,14 +108,14 @@ export function LoginPage() {
           onClick={() => setSelected(null)}
           className="flex-1 rounded bg-slate-100 px-4 py-2 text-sm text-slate-700 hover:bg-slate-200"
         >
-          Back
+          {t("auth.login.back")}
         </button>
         <button
           onClick={handleSubmit}
           disabled={pin.length === 0 || login.isPending}
           className="flex-1 rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
         >
-          {login.isPending ? "Checking…" : "Enter"}
+          {login.isPending ? t("auth.login.checking") : t("auth.login.enter")}
         </button>
       </div>
     </div>

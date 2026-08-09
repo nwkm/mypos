@@ -19,7 +19,7 @@ describe("ProductCard", () => {
     expect(screen.getByText("Desk Lamp")).toBeInTheDocument();
     expect(screen.getByText("SKU-1042")).toBeInTheDocument();
     expect(screen.getByText("$1399.00")).toBeInTheDocument();
-    expect(screen.getByText("80 in stock")).toBeInTheDocument();
+    expect(screen.getByText("80 នៅសល់")).toBeInTheDocument();
   });
 
   it("calls onSelect with the product when clicked", () => {
@@ -32,6 +32,6 @@ describe("ProductCard", () => {
   it("is disabled when there is no price", () => {
     render(<ProductCard product={{ ...baseProduct, price_cents: null }} onSelect={() => {}} />);
     expect(screen.getByRole("button")).toBeDisabled();
-    expect(screen.getByText("No price")).toBeInTheDocument();
+    expect(screen.getByText("គ្មានតម្លៃ")).toBeInTheDocument();
   });
 });

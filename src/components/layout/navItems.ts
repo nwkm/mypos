@@ -12,9 +12,10 @@ import {
   Users,
   UserSquare2,
 } from "lucide-react";
+import type { TKey } from "../../i18n/useT";
 
 export interface NavItem {
-  label: string;
+  label: TKey;
   to: string;
   icon: LucideIcon;
   /** Hidden from the sidebar (and should reject server-side) unless the
@@ -23,45 +24,45 @@ export interface NavItem {
 }
 
 export interface NavGroup {
-  label: string;
+  label: TKey;
   items: NavItem[];
 }
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Main",
+    label: "nav.group.main",
     items: [
-      { label: "Terminal", to: "/", icon: LayoutGrid },
-      { label: "Orders", to: "/orders", icon: ReceiptText },
+      { label: "nav.terminal", to: "/", icon: LayoutGrid },
+      { label: "nav.orders", to: "/orders", icon: ReceiptText },
     ],
   },
   {
-    label: "Catalog",
+    label: "nav.group.catalog",
     items: [
-      { label: "Products", to: "/products", icon: PackageSearch, permission: "catalog.manage" },
-      { label: "Categories", to: "/categories", icon: Tags, permission: "catalog.manage" },
-      { label: "Inventory", to: "/inventory", icon: Boxes },
+      { label: "nav.products", to: "/products", icon: PackageSearch, permission: "catalog.manage" },
+      { label: "nav.categories", to: "/categories", icon: Tags, permission: "catalog.manage" },
+      { label: "nav.inventory", to: "/inventory", icon: Boxes },
     ],
   },
   {
-    label: "Purchasing",
+    label: "nav.group.purchasing",
     items: [
-      { label: "Suppliers", to: "/suppliers", icon: Truck, permission: "purchasing.manage" },
-      { label: "Purchases", to: "/purchases", icon: ShoppingCart, permission: "purchasing.manage" },
+      { label: "nav.suppliers", to: "/suppliers", icon: Truck, permission: "purchasing.manage" },
+      { label: "nav.purchases", to: "/purchases", icon: ShoppingCart, permission: "purchasing.manage" },
     ],
   },
   {
-    label: "People",
+    label: "nav.group.people",
     items: [
-      { label: "Customers", to: "/customers", icon: Users, permission: "customers.manage" },
-      { label: "Employees", to: "/employees", icon: UserSquare2, permission: "users.manage" },
+      { label: "nav.customers", to: "/customers", icon: Users, permission: "customers.manage" },
+      { label: "nav.employees", to: "/employees", icon: UserSquare2, permission: "users.manage" },
     ],
   },
   {
-    label: "Insights",
+    label: "nav.group.insights",
     items: [
-      { label: "Reports", to: "/reports", icon: ClipboardList, permission: "reports.view" },
-      { label: "Analytics", to: "/analytics", icon: LineChart, permission: "reports.view" },
+      { label: "nav.reports", to: "/reports", icon: ClipboardList, permission: "reports.view" },
+      { label: "nav.analytics", to: "/analytics", icon: LineChart, permission: "reports.view" },
     ],
   },
 ];

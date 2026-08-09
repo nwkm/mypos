@@ -1,3 +1,5 @@
+import { useT } from "../../../i18n/useT";
+
 interface Bar {
   label: string;
   value: number;
@@ -6,8 +8,9 @@ interface Bar {
 /** A minimal single-series bar chart: rounded top corners, recessive
  * gridlines, muted axis labels. No dependency. */
 export function BarChart({ data, height = 220 }: { data: Bar[]; height?: number }) {
+  const t = useT();
   if (data.length === 0) {
-    return <p className="text-sm text-slate-400">No data yet.</p>;
+    return <p className="text-sm text-slate-400">{t("analytics.chart.noData")}</p>;
   }
 
   const width = 640;
@@ -20,7 +23,7 @@ export function BarChart({ data, height = 220 }: { data: Bar[]; height?: number 
   const barWidth = (innerW - gap * (data.length - 1)) / data.length;
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label="Top products">
+    <svg viewBox={`0 0 ${width} ${height}`} className="w-full" role="img" aria-label={t("analytics.chart.topProductsAria")}>
       <line
         x1={padding.left}
         x2={width - padding.right}

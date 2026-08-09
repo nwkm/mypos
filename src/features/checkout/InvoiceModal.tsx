@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { InvoiceData } from "./invoiceData";
 import { formatInvoiceNumber, formatOrderNumber } from "./orderNumber";
 import { generateInvoicePdf } from "./generateInvoicePdf";
+import { useT } from "../../i18n/useT";
 
 function formatCents(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
@@ -17,7 +18,9 @@ function formatDateTime(ms: number): string {
   });
 }
 
-function statusLabel(status: string): string {
+function statusLabel(status: string, t: ReturnType<typeof useT>): string {
+  if (status === "completed") return t("checkout.status.completed");
+  if (status === "voided") return t("checkout.status.voided");
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
@@ -112,6 +115,7 @@ export function InvoiceModal({
   storeName: string | undefined;
   onClose: () => void;
 }) {
+  const t = useT();
   const [shareMessage, setShareMessage] = useState<string | null>(null);
   const orderNumber = formatOrderNumber(data.createdAtMillis);
   const invoiceNumber = formatInvoiceNumber(data.createdAtMillis);
@@ -122,7 +126,7 @@ export function InvoiceModal({
   }
 
   async function handleShare() {
-    const summary = `${storeName ?? "POS System"} — Invoice ${invoiceNumber}\nTotal: ${formatCents(
+    const summary = `${storeName ?? t("sidebar.appName")} — Invoice ${invoiceNumber}\nTotal: ${formatCents(
       data.totalCents,
     )}`;
     if (navigator.share) {
@@ -135,9 +139,9 @@ export function InvoiceModal({
     }
     try {
       await navigator.clipboard.writeText(summary);
-      setShareMessage("Copied invoice summary to clipboard");
+      setShareMessage(t("checkout.invoice.copiedSummary"));
     } catch {
-      setShareMessage("Unable to share on this device");
+      setShareMessage(t("checkout.invoice.unableToShare"));
     }
     setTimeout(() => setShareMessage(null), 2500);
   }
@@ -147,14 +151,14 @@ export function InvoiceModal({
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-lg">
         <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
           <div className="flex items-center gap-2">
-            <ToolbarButton icon={<DownloadIcon />} label="Download" onClick={handleDownload} />
-            <ToolbarButton icon={<PrintIcon />} label="Print" onClick={() => window.print()} />
-            <ToolbarButton icon={<ShareIcon />} label="Share" onClick={handleShare} />
+            <ToolbarButton icon={<DownloadIcon />} label={t("checkout.invoice.download")} onClick={handleDownload} />
+            <ToolbarButton icon={<PrintIcon />} label={t("checkout.invoice.print")} onClick={() => window.print()} />
+            <ToolbarButton icon={<ShareIcon />} label={t("checkout.invoice.share")} onClick={handleShare} />
             <ToolbarButton
               icon={<EditIcon />}
-              label="Edit"
+              label={t("checkout.invoice.edit")}
               disabled
-              title="Completed sales can't be edited"
+              title={t("checkout.invoice.cantEdit")}
             />
           </div>
           <button
@@ -174,11 +178,11 @@ export function InvoiceModal({
         <div className="invoice-printable overflow-y-auto">
           <div className="flex items-center justify-between bg-blue-600 px-8 py-6 text-white">
             <div>
-              <h2 className="text-xl font-bold">{storeName ?? "POS System"}</h2>
-              <p className="mt-1 text-sm text-blue-100">Point of sale receipt</p>
+              <h2 className="text-xl font-bold">{storeName ?? t("sidebar.appName")}</h2>
+              <p className="mt-1 text-sm text-blue-100">{t("checkout.invoice.pointOfSaleReceipt")}</p>
             </div>
             <div className="text-right">
-              <p className="text-2xl font-bold tracking-wide">INVOICE</p>
+              <p className="text-2xl font-bold tracking-wide">{t("checkout.invoice.invoiceLabel")}</p>
               <p className="mt-1 text-sm text-blue-100">{invoiceNumber}</p>
               <p className="text-sm text-blue-100">{formatDateTime(data.createdAtMillis)}</p>
             </div>
@@ -186,24 +190,24 @@ export function InvoiceModal({
 
           <div className="grid grid-cols-2 gap-6 px-8 py-6">
             <div>
-              <p className="text-xs font-semibold tracking-wide text-slate-400">BILLED TO</p>
+              <p className="text-xs font-semibold tracking-wide text-slate-400">{t("checkout.invoice.billedTo")}</p>
               <p className="mt-1 font-bold text-slate-900">{data.customerName}</p>
             </div>
             <div>
-              <p className="text-xs font-semibold tracking-wide text-slate-400">DETAILS</p>
+              <p className="text-xs font-semibold tracking-wide text-slate-400">{t("checkout.invoice.details")}</p>
               <p className="mt-1 text-sm text-slate-700">
-                Order: <span className="font-semibold">{orderNumber}</span>
+                {t("checkout.invoice.order")}: <span className="font-semibold">{orderNumber}</span>
               </p>
               <p className="text-sm text-slate-700">
-                Channel: <span className="font-semibold">In-store (POS)</span>
+                {t("checkout.invoice.channel")}: <span className="font-semibold">{t("checkout.invoice.inStorePos")}</span>
               </p>
               <p className="text-sm text-slate-700">
-                Served by: <span className="font-semibold">{data.cashierName}</span>
+                {t("checkout.invoice.servedBy")}: <span className="font-semibold">{data.cashierName}</span>
               </p>
               <p className="text-sm text-slate-700">
-                Status:{" "}
+                {t("checkout.invoice.status")}:{" "}
                 <span className={`font-semibold ${data.status === "voided" ? "text-red-600" : "text-emerald-600"}`}>
-                  {statusLabel(data.status)}
+                  {statusLabel(data.status, t)}
                 </span>
               </p>
             </div>
@@ -213,12 +217,12 @@ export function InvoiceModal({
             <table className="w-full text-left text-sm">
               <thead className="border-y border-slate-200 text-slate-500">
                 <tr>
-                  <th className="py-2 pr-2 font-semibold">#</th>
-                  <th className="py-2 pr-2 font-semibold">Item</th>
-                  <th className="py-2 pr-2 text-right font-semibold">Qty</th>
-                  <th className="py-2 pr-2 text-right font-semibold">Rate</th>
-                  <th className="py-2 pr-2 text-right font-semibold">Tax %</th>
-                  <th className="py-2 text-right font-semibold">Amount</th>
+                  <th className="py-2 pr-2 font-semibold">{t("checkout.invoice.colNumber")}</th>
+                  <th className="py-2 pr-2 font-semibold">{t("checkout.invoice.colItem")}</th>
+                  <th className="py-2 pr-2 text-right font-semibold">{t("checkout.invoice.colQty")}</th>
+                  <th className="py-2 pr-2 text-right font-semibold">{t("checkout.invoice.colRate")}</th>
+                  <th className="py-2 pr-2 text-right font-semibold">{t("checkout.invoice.colTaxPct")}</th>
+                  <th className="py-2 text-right font-semibold">{t("checkout.invoice.colAmount")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -248,40 +252,43 @@ export function InvoiceModal({
 
           <div className="grid grid-cols-2 gap-6 px-8 py-6">
             <div>
-              <p className="text-xs font-semibold tracking-wide text-slate-400">PAYMENT</p>
+              <p className="text-xs font-semibold tracking-wide text-slate-400">{t("checkout.invoice.payment")}</p>
               {data.payments.map((p) => (
                 <p key={p.id} className="mt-1 text-sm text-slate-700">
-                  {p.method === "cash" ? "Cash" : "Card"} — {formatCents(p.amountCents)}
+                  {p.method === "cash" ? t("checkout.panel.cash") : t("checkout.panel.card")} —{" "}
+                  {formatCents(p.amountCents)}
                 </p>
               ))}
               {data.changeDueCents > 0 && (
-                <p className="mt-1 text-sm text-slate-500">Change due {formatCents(data.changeDueCents)}</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  {t("checkout.invoice.changeDue", { amount: formatCents(data.changeDueCents) })}
+                </p>
               )}
             </div>
             <div className="text-sm text-slate-700">
               <div className="flex justify-between">
-                <span className="text-slate-400">Subtotal</span>
+                <span className="text-slate-400">{t("checkout.invoice.subtotal")}</span>
                 <span>{formatCents(data.subtotalCents)}</span>
               </div>
               {data.discountCents > 0 && (
                 <div className="mt-1 flex justify-between">
-                  <span className="text-slate-400">Discount</span>
+                  <span className="text-slate-400">{t("checkout.invoice.discount")}</span>
                   <span>-{formatCents(data.discountCents)}</span>
                 </div>
               )}
               <div className="mt-1 flex justify-between">
-                <span className="text-slate-400">Tax</span>
+                <span className="text-slate-400">{t("checkout.invoice.tax")}</span>
                 <span>{formatCents(data.taxCents)}</span>
               </div>
               <div className="mt-3 flex justify-between border-t border-slate-200 pt-3 text-base font-bold text-slate-900">
-                <span>Grand Total</span>
+                <span>{t("checkout.invoice.grandTotal")}</span>
                 <span className="text-blue-600">{formatCents(data.totalCents)}</span>
               </div>
             </div>
           </div>
 
           <p className="border-t border-slate-100 px-8 py-4 text-center text-xs text-slate-400">
-            Thank you for shopping with {storeName ?? "us"}!
+            {t("checkout.invoice.thankYou", { store: storeName ?? t("checkout.invoice.usFallback") })}
           </p>
         </div>
       </div>

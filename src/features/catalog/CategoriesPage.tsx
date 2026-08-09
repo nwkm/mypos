@@ -5,6 +5,7 @@ import { PageCard } from "../../components/ui/PageCard";
 import { FormField, inputClassName, textareaClassName } from "../../components/ui/FormField";
 import { useCategoriesWithCounts, useCreateCategory, useUpdateCategory } from "./hooks";
 import type { CategoryWithCount } from "../../lib/ipc/bindings";
+import { useT } from "../../i18n/useT";
 
 interface CategoryFormState {
   id: string | null;
@@ -16,8 +17,9 @@ interface CategoryFormState {
 const EMPTY_FORM: CategoryFormState = { id: null, name: "", icon: "", description: "" };
 
 export function CategoriesPage() {
+  const t = useT();
   const session = useAuthStore((s) => s.session);
-  usePageHeader("Categories");
+  usePageHeader(t("catalog.categories.title"));
 
   const categoriesQuery = useCategoriesWithCounts(session?.store_id);
   const createCategory = useCreateCategory(session?.store_id);
@@ -56,11 +58,11 @@ export function CategoriesPage() {
   return (
     <div className="grid grid-cols-1 gap-4 p-6 lg:grid-cols-[1fr_320px]">
       <PageCard>
-        <h2 className="mb-4 text-base font-semibold text-slate-900">All Categories</h2>
+        <h2 className="mb-4 text-base font-semibold text-slate-900">{t("catalog.categories.allCategories")}</h2>
         {categoriesQuery.isLoading ? (
-          <p className="text-sm text-slate-400">Loading…</p>
+          <p className="text-sm text-slate-400">{t("catalog.categories.loading")}</p>
         ) : (categoriesQuery.data ?? []).length === 0 ? (
-          <p className="text-sm text-slate-400">No categories yet — add one.</p>
+          <p className="text-sm text-slate-400">{t("catalog.categories.noCategories")}</p>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {(categoriesQuery.data ?? []).map((c) => (
@@ -72,11 +74,13 @@ export function CategoriesPage() {
                   <span className="text-xl">{c.icon || "🏷️"}</span>
                   <div>
                     <p className="font-semibold text-slate-900">{c.name}</p>
-                    <p className="text-xs text-slate-500">{c.product_count} products</p>
+                    <p className="text-xs text-slate-500">
+                      {t("catalog.categories.productCount", { count: c.product_count })}
+                    </p>
                   </div>
                 </div>
                 <button onClick={() => startEdit(c)} className="text-sm font-medium text-blue-600 hover:underline">
-                  Edit
+                  {t("common.edit")}
                 </button>
               </div>
             ))}
@@ -85,25 +89,27 @@ export function CategoriesPage() {
       </PageCard>
 
       <PageCard>
-        <h2 className="mb-4 text-base font-semibold text-slate-900">{isEdit ? "Edit Category" : "Add Category"}</h2>
+        <h2 className="mb-4 text-base font-semibold text-slate-900">
+          {isEdit ? t("catalog.categories.editCategory") : t("catalog.categories.addCategory")}
+        </h2>
         <div className="flex flex-col gap-4">
-          <FormField label="Name">
+          <FormField label={t("common.name")}>
             <input
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               className={inputClassName}
             />
           </FormField>
-          <FormField label="Icon">
+          <FormField label={t("catalog.categories.iconLabel")}>
             <input
               value={form.icon}
               onChange={(e) => setForm((f) => ({ ...f, icon: e.target.value }))}
               placeholder="🛒"
               className={inputClassName}
             />
-            <span className="text-xs text-slate-400">An emoji shown next to the category.</span>
+            <span className="text-xs text-slate-400">{t("catalog.categories.iconHint")}</span>
           </FormField>
-          <FormField label="Description">
+          <FormField label={t("catalog.form.description")}>
             <textarea
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
@@ -117,7 +123,7 @@ export function CategoriesPage() {
               disabled={mutation.isPending}
               className="rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
             >
-              {mutation.isPending ? "Saving…" : isEdit ? "Save changes" : "Add"}
+              {mutation.isPending ? t("common.saving") : isEdit ? t("catalog.form.saveChanges") : t("catalog.categories.add")}
             </button>
             {isEdit && (
               <button
@@ -125,7 +131,7 @@ export function CategoriesPage() {
                 onClick={() => setForm(EMPTY_FORM)}
                 className="rounded-lg px-4 py-2.5 font-semibold text-slate-500 hover:bg-slate-100"
               >
-                Cancel
+                {t("common.cancel")}
               </button>
             )}
           </div>
