@@ -1,5 +1,5 @@
 use crate::db::models::{SaleReceipt, User};
-use crate::db::repositories::{audit, inventory, outbox, sales};
+use crate::db::repositories::{audit, cost_lots, inventory, outbox, sales};
 use crate::db::DbPool;
 use crate::domain::{
     price_line, settle_tender, Discount, LinePricing, Money, TaxRateBps, Tender, TenderError,
@@ -205,6 +205,26 @@ pub async fn checkout(pool: &DbPool, input: CheckoutInput) -> Result<SaleReceipt
 
     let mut sale_lines = Vec::with_capacity(priced_lines.len());
     for (line, pricing) in &priced_lines {
+        let fallback_cost_cents: i64 =
+            sqlx::query_scalar("SELECT cost_cents FROM product_variants WHERE id = ?")
+                .bind(&line.variant_id)
+                .fetch_one(&mut *tx)
+                .await?;
+
+        let consumptions = cost_lots::consume_fifo(
+            &mut tx,
+            &input.store_id,
+            &line.variant_id,
+            line.qty,
+            fallback_cost_cents,
+        )
+        .await?;
+        let total_cost_cents: i64 = consumptions
+            .iter()
+            .map(|c| c.qty as i64 * c.unit_cost_cents)
+            .sum();
+        let unit_cost_cents_snapshot = total_cost_cents / line.qty as i64;
+
         let sale_line = sales::insert_sale_line(
             &mut tx,
             &sale.id,
@@ -215,9 +235,12 @@ pub async fn checkout(pool: &DbPool, input: CheckoutInput) -> Result<SaleReceipt
                 discount_cents: pricing.discount.as_cents(),
                 tax_cents: pricing.tax.as_cents(),
                 line_total_cents: pricing.total.as_cents(),
+                unit_cost_cents_snapshot,
             },
         )
         .await?;
+
+        cost_lots::record_consumptions(&mut tx, &sale_line.id, &consumptions).await?;
 
         inventory::record_movement(
             &mut tx,

@@ -24,6 +24,7 @@ pub struct NewSaleLine<'a> {
     pub discount_cents: i64,
     pub tax_cents: i64,
     pub line_total_cents: i64,
+    pub unit_cost_cents_snapshot: i64,
 }
 
 pub struct NewPayment<'a> {
@@ -94,8 +95,8 @@ pub async fn insert_sale_line(
 
     sqlx::query(
         "INSERT INTO sale_lines (id, sale_id, variant_id, qty, unit_price_cents,
-                                  discount_cents, tax_cents, line_total_cents)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                                  discount_cents, tax_cents, line_total_cents, unit_cost_cents_snapshot)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(sale_id)
@@ -105,6 +106,7 @@ pub async fn insert_sale_line(
     .bind(line.discount_cents)
     .bind(line.tax_cents)
     .bind(line.line_total_cents)
+    .bind(line.unit_cost_cents_snapshot)
     .execute(&mut **tx)
     .await?;
 
@@ -117,6 +119,7 @@ pub async fn insert_sale_line(
         discount_cents: line.discount_cents,
         tax_cents: line.tax_cents,
         line_total_cents: line.line_total_cents,
+        unit_cost_cents_snapshot: line.unit_cost_cents_snapshot,
     })
 }
 
@@ -150,7 +153,7 @@ pub async fn insert_payment(
 
 pub async fn list_lines(pool: &DbPool, sale_id: &str) -> Result<Vec<SaleLine>, sqlx::Error> {
     sqlx::query_as::<_, SaleLine>(
-        "SELECT id, sale_id, variant_id, qty, unit_price_cents, discount_cents, tax_cents, line_total_cents
+        "SELECT id, sale_id, variant_id, qty, unit_price_cents, discount_cents, tax_cents, line_total_cents, unit_cost_cents_snapshot
          FROM sale_lines WHERE sale_id = ?",
     )
     .bind(sale_id)

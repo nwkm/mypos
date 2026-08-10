@@ -1,5 +1,6 @@
 use crate::db::models::{PurchaseOrder, PurchaseOrderDetail};
-use crate::db::repositories::{audit, inventory as inventory_repo, outbox, purchase_orders};
+use crate::db::repositories::{audit, cost_lots, inventory as inventory_repo, outbox, purchase_orders};
+use crate::db::time::now_millis;
 use crate::db::DbPool;
 use serde_json::json;
 use uuid::Uuid;
@@ -142,6 +143,19 @@ pub async fn receive_purchase_order(
             "receive",
             Some(&order.id),
             Some(actor_id),
+        )
+        .await?;
+
+        cost_lots::create_lot(
+            &mut tx,
+            cost_lots::NewLot {
+                store_id: &order.store_id,
+                variant_id: &line.variant_id,
+                purchase_order_line_id: Some(&line.id),
+                unit_cost_cents: line.unit_cost_cents,
+                qty: line.qty,
+                received_at: now_millis(),
+            },
         )
         .await?;
     }
