@@ -1,6 +1,7 @@
 pub mod audit;
 pub mod cash_movements;
 pub mod categories;
+pub mod cost_lots;
 pub mod customers;
 pub mod inventory;
 pub mod orders;

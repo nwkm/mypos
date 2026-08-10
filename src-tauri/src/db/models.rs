@@ -239,6 +239,7 @@ pub struct SaleLine {
     pub discount_cents: i64,
     pub tax_cents: i64,
     pub line_total_cents: i64,
+    pub unit_cost_cents_snapshot: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, FromRow)]
@@ -320,6 +321,17 @@ pub struct StockMovement {
     pub reference_id: Option<String>,
     pub created_at: i64,
     pub created_by: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type, FromRow)]
+pub struct CostLot {
+    pub id: String,
+    pub store_id: String,
+    pub variant_id: String,
+    pub unit_cost_cents: i64,
+    pub qty_received: i32,
+    pub qty_remaining: i32,
+    pub received_at: i64,
 }
 
 // ---------------------------------------------------------------------------
