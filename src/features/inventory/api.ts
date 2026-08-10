@@ -9,6 +9,8 @@ export const inventoryApi = {
   listStockMovements: (storeId: string, variantId: string) =>
     unwrap(commands.listStockMovements(storeId, variantId)),
 
+  listCostLots: (variantId: string) => unwrap(commands.listCostLots(variantId)),
+
   receiveStock: (variantId: string, qty: number) => unwrap(commands.receiveStock(variantId, qty)),
 
   adjustStock: (variantId: string, qtyDelta: number, reasonNote: string | null) =>

@@ -17,6 +17,14 @@ export function useInventorySummary(storeId: string | undefined) {
   });
 }
 
+export function useCostLots(variantId: string | undefined) {
+  return useQuery({
+    queryKey: ["costLots", variantId],
+    queryFn: () => inventoryApi.listCostLots(variantId as string),
+    enabled: !!variantId,
+  });
+}
+
 export function useReceiveStock(storeId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
