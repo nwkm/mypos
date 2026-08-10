@@ -46,6 +46,7 @@ pub fn run() {
         commands::inventory::list_stock_levels,
         commands::inventory::inventory_summary,
         commands::inventory::list_stock_movements,
+        commands::inventory::list_cost_lots,
         commands::inventory::receive_stock,
         commands::inventory::adjust_stock,
         commands::auth::ensure_default_admin,

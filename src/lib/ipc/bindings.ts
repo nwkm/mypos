@@ -236,6 +236,14 @@ async listStockMovements(storeId: string, variantId: string) : Promise<Result<St
     else return { status: "error", error: e  as any };
 }
 },
+async listCostLots(variantId: string) : Promise<Result<CostLot[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_cost_lots", { variantId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async receiveStock(variantId: string, qty: number) : Promise<Result<StockLevel, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("receive_stock", { variantId, qty }) };
@@ -585,6 +593,7 @@ export type Category = { id: string; store_id: string; name: string; parent_id: 
  */
 export type CategoryWithCount = { id: string; store_id: string; name: string; parent_id: string | null; icon: string | null; description: string | null; product_count: number }
 export type CheckoutRequest = { sale_id: string; shift_id: string | null; customer_id: string | null; lines: CartLine[]; payments: PaymentInput[] }
+export type CostLot = { id: string; store_id: string; variant_id: string; unit_cost_cents: number; qty_received: number; qty_remaining: number; received_at: number }
 export type CreatePurchaseOrderInput = { store_id: string; supplier_id: string; reference: string; lines: NewPurchaseOrderLine[]; created_by: string | null }
 export type Customer = { id: string; store_id: string; name: string; phone: string | null; email: string | null; loyalty_points: number; notes: string | null; updated_at: number; version: number; deleted: boolean }
 /**
@@ -656,7 +665,7 @@ export type PurchaseOrderLineDetail = { id: string; variant_id: string; product_
 export type PurchaseOrderSummary = { id: string; reference: string; supplier_name: string; item_count: number; total_cents: number; status: string; created_at: number }
 export type Role = { id: string; name: string; permissions: string[] }
 export type Sale = { id: string; store_id: string; terminal_id: string; shift_id: string | null; cashier_id: string; customer_id: string | null; subtotal_cents: number; discount_cents: number; tax_cents: number; total_cents: number; status: string; created_at: number }
-export type SaleLine = { id: string; sale_id: string; variant_id: string; qty: number; unit_price_cents: number; discount_cents: number; tax_cents: number; line_total_cents: number }
+export type SaleLine = { id: string; sale_id: string; variant_id: string; qty: number; unit_price_cents: number; discount_cents: number; tax_cents: number; line_total_cents: number; unit_cost_cents_snapshot: number }
 /**
  * The full result of a checkout: the sale header, its lines, the recorded
  * payments, and change owed — everything the register needs to print a
