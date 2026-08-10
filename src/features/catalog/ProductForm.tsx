@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+import { useController, useForm, type Control } from "react-hook-form";
 import { z } from "zod";
 import { FormField, inputClassName, textareaClassName } from "../../components/ui/FormField";
 import { useSuppliers } from "../suppliers/hooks";
 import { useCategories, useCreateProduct, useProductEditDetail, useTaxRates, useUpdateProduct } from "./hooks";
 import { catalogApi } from "./api";
+import { useCostLots } from "../inventory/hooks";
+import { formatDate, formatMoney } from "../../lib/format";
 import { useT, type TKey } from "../../i18n/useT";
 
 /** Display-only reference rate for the KHR toggle next to Cost/Price —
@@ -16,9 +18,30 @@ const USD_TO_KHR_RATE = 4100;
 
 type Currency = "USD" | "KHR";
 
-function formatKhr(dollars: number): string {
-  return `៛${Math.round(dollars * USD_TO_KHR_RATE).toLocaleString()}`;
+/** KHR is quoted in whole thousands (e.g. 5 000, 25 000, 350 000). */
+function khrThousandsFromDollars(dollars: number): number {
+  return Math.round((dollars * USD_TO_KHR_RATE) / 1000) * 1000;
 }
+
+function formatThousandsSpace(n: number): string {
+  return Math.round(n)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+function formatKhr(dollars: number): string {
+  return `៛${formatThousandsSpace(khrThousandsFromDollars(dollars))}`;
+}
+
+function formatUsd(dollars: number): string {
+  return `$${dollars.toFixed(2)}`;
+}
+
+function roundCents(dollars: number): number {
+  return Math.round(dollars * 100) / 100;
+}
+
+const GAIN_OPTIONS = [0.1, 0.2, 0.3];
 
 function ImagePlaceholderIcon() {
   return (
@@ -79,6 +102,135 @@ const productFormSchema = z.object({
 type ProductFormInput = z.input<typeof productFormSchema>;
 type ProductFormValues = z.output<typeof productFormSchema>;
 
+/** Cost/price input whose entry unit follows the KHR/USD toggle: dollars are
+ * always the value stored in the form, but while KHR is selected the field
+ * is edited and displayed as whole KHR thousands, converting back to dollars
+ * on change. Switching currency reformats the displayed text from the
+ * current dollar value. */
+function AmountField({
+  control,
+  name,
+  currency,
+  label,
+  error,
+  onLinkedChange,
+}: {
+  control: Control<ProductFormInput>;
+  name: "costDollars" | "priceDollars";
+  currency: Currency;
+  label: string;
+  error?: string;
+  /** Called with the new dollar amount whenever the user edits this field,
+   * so the caller can recompute a field derived from it (e.g. gain-linked
+   * cost/price). Not called for programmatic (setValue) updates. */
+  onLinkedChange?: (dollars: number) => void;
+}) {
+  const { field } = useController({ control, name });
+  const dollars = Number(field.value) || 0;
+  const [khrText, setKhrText] = useState(() => formatThousandsSpace(khrThousandsFromDollars(dollars)));
+  const editingRef = useRef(false);
+
+  useEffect(() => {
+    if (editingRef.current) return;
+    setKhrText(formatThousandsSpace(khrThousandsFromDollars(dollars)));
+  }, [currency, dollars]);
+
+  if (currency === "KHR") {
+    return (
+      <FormField label={label}>
+        <input
+          type="text"
+          inputMode="numeric"
+          value={khrText}
+          onFocus={() => {
+            editingRef.current = true;
+          }}
+          onChange={(e) => {
+            const raw = e.target.value;
+            setKhrText(raw);
+            const digits = raw.replace(/[^\d]/g, "");
+            const newDollars = digits ? Number(digits) / USD_TO_KHR_RATE : 0;
+            field.onChange(newDollars);
+            onLinkedChange?.(newDollars);
+          }}
+          onBlur={() => {
+            editingRef.current = false;
+            field.onBlur();
+            setKhrText(formatThousandsSpace(khrThousandsFromDollars(Number(field.value) || 0)));
+          }}
+          className={inputClassName}
+        />
+        {error && <span className="text-xs text-red-600">{error}</span>}
+        <span className="text-xs text-slate-400">≈ {formatUsd(dollars)}</span>
+      </FormField>
+    );
+  }
+
+  return (
+    <FormField label={label}>
+      <input
+        type="number"
+        step="0.01"
+        min="0"
+        value={(field.value as number | string | undefined) ?? ""}
+        onFocus={() => {
+          editingRef.current = true;
+        }}
+        onChange={(e) => {
+          field.onChange(e);
+          onLinkedChange?.(Number(e.target.value) || 0);
+        }}
+        onBlur={() => {
+          editingRef.current = false;
+          field.onBlur();
+        }}
+        className={inputClassName}
+      />
+      {error && <span className="text-xs text-red-600">{error}</span>}
+      <span className="text-xs text-slate-400">≈ {formatKhr(dollars)}</span>
+    </FormField>
+  );
+}
+
+/** Remaining FIFO cost layers for a variant, oldest first — the receipts
+ * still costing sales before the manual `cost_cents` fallback kicks in. */
+function CostLotsPanel({ variantId }: { variantId: string }) {
+  const t = useT();
+  const { data: lots } = useCostLots(variantId);
+
+  if (!lots || lots.length === 0) {
+    return <p className="text-xs text-slate-400">{t("catalog.form.noCostLots")}</p>;
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium text-slate-700">{t("catalog.form.costLots")}</span>
+      <table className="w-full border-separate border-spacing-0 text-left text-sm">
+        <thead className="bg-slate-100 text-slate-500">
+          <tr>
+            <th className="rounded-l-lg px-3 py-2 font-medium">{t("catalog.form.costLotsReceived")}</th>
+            <th className="px-3 py-2 text-right font-medium">{t("catalog.form.costLotsQty")}</th>
+            <th className="rounded-r-lg px-3 py-2 text-right font-medium">{t("catalog.form.costLotsUnitCost")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lots.map((lot) => (
+            <tr key={lot.id} className="border-t border-slate-100">
+              <td className="px-3 py-2 text-slate-600">{formatDate(lot.received_at)}</td>
+              <td className="px-3 py-2 text-right text-slate-600">
+                {lot.qty_remaining} / {lot.qty_received}
+              </td>
+              <td className="px-3 py-2 text-right font-medium text-slate-900">
+                {formatMoney(lot.unit_cost_cents)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function ProductForm({ storeId, productId }: { storeId: string; productId?: string }) {
   const t = useT();
   const navigate = useNavigate();
@@ -93,6 +245,7 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [currency, setCurrency] = useState<Currency>("USD");
+  const [gain, setGain] = useState(GAIN_OPTIONS[0]);
 
   const existingImagePath = editDetail?.image_path ?? null;
   const imagePreviewUrl = useMemo(() => {
@@ -114,14 +267,13 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
     handleSubmit,
     reset,
     control,
+    setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<ProductFormInput, unknown, ProductFormValues>({
     resolver: zodResolver(productFormSchema),
     defaultValues: { name: "", sku: "", priceDollars: 0, costDollars: 0, stockQty: 0, lowStockThreshold: 0 },
   });
-
-  const costDollars = useWatch({ control, name: "costDollars" });
-  const priceDollars = useWatch({ control, name: "priceDollars" });
 
   useEffect(() => {
     if (!editDetail) return;
@@ -299,23 +451,6 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
               <CurrencyToggle value={currency} onChange={setCurrency} />
             </FormField>
 
-            <FormField label={t("catalog.form.costPrice")}>
-              <input type="number" step="0.01" min="0" {...register("costDollars")} className={inputClassName} />
-              {currency === "KHR" && (
-                <span className="text-xs text-slate-400">≈ {formatKhr(Number(costDollars) || 0)}</span>
-              )}
-            </FormField>
-
-            <FormField label={t("catalog.form.price")}>
-              <input type="number" step="0.01" min="0" {...register("priceDollars")} className={inputClassName} />
-              {errors.priceDollars && (
-                <span className="text-xs text-red-600">{t(errors.priceDollars.message as TKey)}</span>
-              )}
-              {currency === "KHR" && (
-                <span className="text-xs text-slate-400">≈ {formatKhr(Number(priceDollars) || 0)}</span>
-              )}
-            </FormField>
-
             <FormField label={t("catalog.form.stockQty")}>
               <input type="number" min="0" {...register("stockQty")} className={inputClassName} />
             </FormField>
@@ -323,7 +458,45 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
             <FormField label={t("catalog.form.lowStockThreshold")}>
               <input type="number" min="0" {...register("lowStockThreshold")} className={inputClassName} />
             </FormField>
+
+            <FormField label={t("catalog.form.profit")}>
+              <select
+                value={gain}
+                onChange={(e) => {
+                  const newGain = Number(e.target.value);
+                  setGain(newGain);
+                  const cost = Number(getValues("costDollars")) || 0;
+                  setValue("priceDollars", roundCents(cost * (1 + newGain)), { shouldValidate: true });
+                }}
+                className={inputClassName}
+              >
+                {GAIN_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {Math.round(option * 100)}%
+                  </option>
+                ))}
+              </select>
+            </FormField>
+
+            <AmountField
+              control={control}
+              name="costDollars"
+              currency={currency}
+              label={t("catalog.form.costPrice")}
+              onLinkedChange={(cost) => setValue("priceDollars", roundCents(cost * (1 + gain)), { shouldValidate: true })}
+            />
+
+            <AmountField
+              control={control}
+              name="priceDollars"
+              currency={currency}
+              label={t("catalog.form.price")}
+              error={errors.priceDollars ? t(errors.priceDollars.message as TKey) : undefined}
+              onLinkedChange={(price) => setValue("costDollars", roundCents(price / (1 + gain)))}
+            />
           </div>
+
+          {isEdit && editDetail && <CostLotsPanel variantId={editDetail.variant_id} />}
         </div>
       </div>
 
