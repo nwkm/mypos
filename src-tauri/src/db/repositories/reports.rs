@@ -3,7 +3,8 @@ use crate::db::DbPool;
 
 /// Sales / profit / order-count / average-order-value for completed sales in
 /// `[from, to)` (unix millis). Profit is revenue less the cost basis
-/// (`sale_lines.qty * product_variants.cost_cents`) at time of sale.
+/// (`sale_lines.qty * sale_lines.unit_cost_cents_snapshot`), the true FIFO
+/// cost applied at the time of each sale — not today's live variant cost.
 pub async fn sales_summary(
     pool: &DbPool,
     store_id: &str,
@@ -22,10 +23,9 @@ pub async fn sales_summary(
     .await?;
 
     let (revenue, cost): (i64, i64) = sqlx::query_as(
-        "SELECT COALESCE(SUM(sl.line_total_cents), 0), COALESCE(SUM(sl.qty * v.cost_cents), 0)
+        "SELECT COALESCE(SUM(sl.line_total_cents), 0), COALESCE(SUM(sl.qty * sl.unit_cost_cents_snapshot), 0)
          FROM sale_lines sl
          JOIN sales s ON s.id = sl.sale_id
-         JOIN product_variants v ON v.id = sl.variant_id
          WHERE s.store_id = ? AND s.status = 'completed' AND s.created_at >= ? AND s.created_at < ?",
     )
     .bind(store_id)
