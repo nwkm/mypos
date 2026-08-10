@@ -15,7 +15,7 @@ export function EditProductPage() {
 
   return (
     <div className="p-6">
-      <PageCard className="max-w-4xl">
+      <PageCard className="max-w-6xl">
         <ProductForm storeId={session.store_id} productId={productId} />
       </PageCard>
     </div>
