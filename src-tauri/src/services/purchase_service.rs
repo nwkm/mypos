@@ -1,5 +1,7 @@
 use crate::db::models::{PurchaseOrder, PurchaseOrderDetail};
-use crate::db::repositories::{audit, cost_lots, inventory as inventory_repo, outbox, purchase_orders};
+use crate::db::repositories::{
+    audit, cost_lots, inventory as inventory_repo, outbox, purchase_orders,
+};
 use crate::db::time::now_millis;
 use crate::db::DbPool;
 use serde_json::json;
@@ -101,11 +103,10 @@ pub async fn get_detail(pool: &DbPool, po_id: &str) -> Result<PurchaseOrderDetai
         .await?
         .ok_or_else(|| PurchaseError::NotFound(po_id.to_string()))?;
     let lines = purchase_orders::list_lines_detail(pool, po_id).await?;
-    let supplier_name: String =
-        sqlx::query_scalar("SELECT name FROM suppliers WHERE id = ?")
-            .bind(&order.supplier_id)
-            .fetch_one(pool)
-            .await?;
+    let supplier_name: String = sqlx::query_scalar("SELECT name FROM suppliers WHERE id = ?")
+        .bind(&order.supplier_id)
+        .fetch_one(pool)
+        .await?;
 
     Ok(PurchaseOrderDetail {
         order,

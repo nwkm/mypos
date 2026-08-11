@@ -81,7 +81,10 @@ pub async fn update_customer(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn delete_customer(state: State<'_, AppState>, customer_id: String) -> Result<(), String> {
+pub async fn delete_customer(
+    state: State<'_, AppState>,
+    customer_id: String,
+) -> Result<(), String> {
     require_permission(&state, MANAGE_CUSTOMERS)?;
     customers::delete(&state.db, &customer_id)
         .await

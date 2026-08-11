@@ -183,7 +183,10 @@ pub async fn return_fifo(
 
 /// Remaining cost lots for a variant, oldest first — what the product page
 /// shows as "what's currently costed at what price".
-pub async fn list_for_variant(pool: &DbPool, variant_id: &str) -> Result<Vec<CostLot>, sqlx::Error> {
+pub async fn list_for_variant(
+    pool: &DbPool,
+    variant_id: &str,
+) -> Result<Vec<CostLot>, sqlx::Error> {
     sqlx::query_as::<_, CostLot>(
         "SELECT id, store_id, variant_id, unit_cost_cents, qty_received, qty_remaining, received_at
          FROM cost_lots

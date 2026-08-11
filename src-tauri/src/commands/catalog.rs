@@ -63,9 +63,15 @@ pub async fn update_category(
     description: Option<String>,
 ) -> Result<Category, String> {
     require_permission(&state, MANAGE_CATALOG)?;
-    categories::update(&state.db, &category_id, &name, icon.as_deref(), description.as_deref())
-        .await
-        .map_err(|e| e.to_string())
+    categories::update(
+        &state.db,
+        &category_id,
+        &name,
+        icon.as_deref(),
+        description.as_deref(),
+    )
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// Categories with a live product count, for the Categories admin page.

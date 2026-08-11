@@ -102,11 +102,10 @@ pub async fn find_detail(pool: &DbPool, sale_id: &str) -> Result<Option<OrderDet
         None
     };
 
-    let cashier_name: String =
-        sqlx::query_scalar("SELECT display_name FROM users WHERE id = ?")
-            .bind(&sale.cashier_id)
-            .fetch_one(pool)
-            .await?;
+    let cashier_name: String = sqlx::query_scalar("SELECT display_name FROM users WHERE id = ?")
+        .bind(&sale.cashier_id)
+        .fetch_one(pool)
+        .await?;
 
     let lines = sqlx::query_as::<_, OrderLine>(
         "SELECT sl.id AS id, p.name AS product_name, v.sku AS sku, sl.qty, sl.unit_price_cents, sl.line_total_cents

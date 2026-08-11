@@ -474,7 +474,11 @@ async fn main() {
         let net = price_cents * qty as i64;
         let numerator = net * 825;
         let (quotient, remainder) = (numerator / 10_000, numerator % 10_000);
-        let tax = if remainder * 2 >= 10_000 { quotient + 1 } else { quotient };
+        let tax = if remainder * 2 >= 10_000 {
+            quotient + 1
+        } else {
+            quotient
+        };
         let total = net + tax;
 
         let result = sale_service::checkout(

@@ -73,7 +73,10 @@ pub async fn update_supplier(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn delete_supplier(state: State<'_, AppState>, supplier_id: String) -> Result<(), String> {
+pub async fn delete_supplier(
+    state: State<'_, AppState>,
+    supplier_id: String,
+) -> Result<(), String> {
     require_permission(&state, MANAGE_PURCHASING)?;
     suppliers::delete(&state.db, &supplier_id)
         .await

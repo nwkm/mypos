@@ -1,4 +1,6 @@
-use crate::db::models::{AnalyticsSummary, DailySales, PaymentMethodBreakdown, SalesSummary, TopProduct};
+use crate::db::models::{
+    AnalyticsSummary, DailySales, PaymentMethodBreakdown, SalesSummary, TopProduct,
+};
 use crate::db::repositories::reports;
 use crate::db::time::now_millis;
 use crate::session::require_permission;

@@ -1,4 +1,6 @@
-use crate::db::models::{DailySales, MonthlySales, PaymentMethodBreakdown, SalesSummary, TopProduct};
+use crate::db::models::{
+    DailySales, MonthlySales, PaymentMethodBreakdown, SalesSummary, TopProduct,
+};
 use crate::db::DbPool;
 
 /// Sales / profit / order-count / average-order-value for completed sales in
