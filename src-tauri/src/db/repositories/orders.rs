@@ -1,5 +1,21 @@
 use crate::db::models::{OrderDetail, OrderLine, OrderSummary, Payment, Sale};
+use crate::db::repositories::{cost_lots, inventory};
 use crate::db::DbPool;
+use crate::domain::{Money, TaxRateBps};
+
+#[derive(Debug, thiserror::Error)]
+pub enum UpdateLineError {
+    #[error("sale line not found")]
+    NotFound,
+    #[error("this order has been voided and can no longer be edited")]
+    Voided,
+    #[error("quantity must be at least 1")]
+    InvalidQty,
+    #[error("price cannot be negative")]
+    InvalidPrice,
+    #[error(transparent)]
+    Db(#[from] sqlx::Error),
+}
 
 #[derive(Debug, Default)]
 pub struct OrderFilter<'a> {
@@ -93,7 +109,7 @@ pub async fn find_detail(pool: &DbPool, sale_id: &str) -> Result<Option<OrderDet
             .await?;
 
     let lines = sqlx::query_as::<_, OrderLine>(
-        "SELECT p.name AS product_name, v.sku AS sku, sl.qty, sl.unit_price_cents, sl.line_total_cents
+        "SELECT sl.id AS id, p.name AS product_name, v.sku AS sku, sl.qty, sl.unit_price_cents, sl.line_total_cents
          FROM sale_lines sl
          JOIN product_variants v ON v.id = sl.variant_id
          JOIN products p ON p.id = v.product_id
@@ -117,4 +133,172 @@ pub async fn find_detail(pool: &DbPool, sale_id: &str) -> Result<Option<OrderDet
         lines,
         payments,
     }))
+}
+
+const TAX_RATE_QUERY: &str = "SELECT tr.rate_bps
+     FROM product_variants v
+     JOIN products p ON p.id = v.product_id
+     LEFT JOIN tax_rates tr ON tr.id = p.tax_rate_id
+     WHERE v.id = ?";
+
+/// Edits a sale line's qty/price after checkout — the Order Detail page's
+/// inline qty/price editor. Recomputes that line's tax/total, reconciles
+/// inventory and FIFO cost lots against any qty change, re-sums the sale's
+/// header totals from all of its lines, and records an audit entry.
+pub async fn update_line(
+    pool: &DbPool,
+    sale_line_id: &str,
+    qty: Option<i32>,
+    unit_price_cents: Option<i64>,
+    actor_id: &str,
+) -> Result<OrderDetail, UpdateLineError> {
+    if let Some(q) = qty {
+        if q < 1 {
+            return Err(UpdateLineError::InvalidQty);
+        }
+    }
+    if let Some(p) = unit_price_cents {
+        if p < 0 {
+            return Err(UpdateLineError::InvalidPrice);
+        }
+    }
+
+    let mut tx = pool.begin().await?;
+
+    let existing: Option<(String, String, i32, i64, i64, String, String)> = sqlx::query_as(
+        "SELECT sl.sale_id, sl.variant_id, sl.qty, sl.unit_price_cents, sl.discount_cents,
+                s.store_id, s.status
+         FROM sale_lines sl
+         JOIN sales s ON s.id = sl.sale_id
+         WHERE sl.id = ?",
+    )
+    .bind(sale_line_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+
+    let Some((sale_id, variant_id, old_qty, old_price, discount_cents, store_id, status)) =
+        existing
+    else {
+        return Err(UpdateLineError::NotFound);
+    };
+
+    if status == "voided" {
+        return Err(UpdateLineError::Voided);
+    }
+
+    let new_qty = qty.unwrap_or(old_qty);
+    let new_price = unit_price_cents.unwrap_or(old_price);
+
+    let rate_bps: Option<i32> = sqlx::query_scalar(TAX_RATE_QUERY)
+        .bind(&variant_id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .flatten();
+    let tax_rate = TaxRateBps(rate_bps.unwrap_or(0));
+
+    let gross = Money::cents(new_qty as i64 * new_price);
+    let discount = Money::cents(discount_cents.min(gross.as_cents()));
+    let net = gross - discount;
+    let tax = tax_rate.apply(net);
+    let total = net + tax;
+
+    if new_qty != old_qty {
+        let delta = new_qty - old_qty;
+        if delta > 0 {
+            let fallback_cost_cents: i64 =
+                sqlx::query_scalar("SELECT cost_cents FROM product_variants WHERE id = ?")
+                    .bind(&variant_id)
+                    .fetch_one(&mut *tx)
+                    .await?;
+            let consumptions = cost_lots::consume_fifo(
+                &mut tx,
+                &store_id,
+                &variant_id,
+                delta,
+                fallback_cost_cents,
+            )
+            .await?;
+            cost_lots::record_consumptions(&mut tx, sale_line_id, &consumptions).await?;
+        } else {
+            cost_lots::return_fifo(&mut tx, sale_line_id, -delta).await?;
+        }
+
+        inventory::record_movement(
+            &mut tx,
+            &store_id,
+            &variant_id,
+            -delta,
+            "sale_adjustment",
+            Some(&sale_id),
+            Some(actor_id),
+        )
+        .await?;
+    }
+
+    let unit_cost_cents_snapshot: i64 = {
+        let (total_cost, total_qty): (Option<i64>, Option<i64>) = sqlx::query_as(
+            "SELECT SUM(qty * unit_cost_cents), SUM(qty) FROM sale_line_cost_consumptions WHERE sale_line_id = ?",
+        )
+        .bind(sale_line_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        match (total_cost, total_qty) {
+            (Some(cost), Some(q)) if q > 0 => cost / q,
+            _ => 0,
+        }
+    };
+
+    sqlx::query(
+        "UPDATE sale_lines
+         SET qty = ?, unit_price_cents = ?, tax_cents = ?, line_total_cents = ?, unit_cost_cents_snapshot = ?
+         WHERE id = ?",
+    )
+    .bind(new_qty)
+    .bind(new_price)
+    .bind(tax.as_cents())
+    .bind(total.as_cents())
+    .bind(unit_cost_cents_snapshot)
+    .bind(sale_line_id)
+    .execute(&mut *tx)
+    .await?;
+
+    let sums: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT COALESCE(SUM(qty * unit_price_cents), 0),
+                COALESCE(SUM(discount_cents), 0),
+                COALESCE(SUM(tax_cents), 0),
+                COALESCE(SUM(line_total_cents), 0)
+         FROM sale_lines WHERE sale_id = ?",
+    )
+    .bind(&sale_id)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        "UPDATE sales SET subtotal_cents = ?, discount_cents = ?, tax_cents = ?, total_cents = ? WHERE id = ?",
+    )
+    .bind(sums.0)
+    .bind(sums.1)
+    .bind(sums.2)
+    .bind(sums.3)
+    .bind(&sale_id)
+    .execute(&mut *tx)
+    .await?;
+
+    crate::db::repositories::audit::record(
+        &mut tx,
+        &store_id,
+        None,
+        Some(actor_id),
+        "sale_line.updated",
+        "sale_line",
+        sale_line_id,
+        Some(&serde_json::json!({ "qty": new_qty, "unit_price_cents": new_price })),
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(find_detail(pool, &sale_id)
+        .await?
+        .expect("sale exists — just updated it"))
 }

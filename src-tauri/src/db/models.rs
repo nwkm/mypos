@@ -222,6 +222,7 @@ pub struct OrderDetail {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, FromRow)]
 pub struct OrderLine {
+    pub id: String,
     pub product_name: String,
     pub sku: String,
     pub qty: i32,
