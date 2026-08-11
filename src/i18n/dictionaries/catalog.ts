@@ -63,7 +63,7 @@ export const catalog = defineDict({
     "catalog.form.barcodeScanned": "បាកូដបានស្កេន",
     "catalog.select.all": "ទាំងអស់",
     "catalog.card.noPrice": "គ្មានតម្លៃ",
-    "catalog.card.inStock": "នៅសល់ {qty}",
+    "catalog.card.inStock": "{qty} នៅសល់",
   },
   en: {
     "catalog.products.title": "Products",
