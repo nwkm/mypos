@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
+import { useBarcodeScanner } from "../../hooks/useBarcodeScanner";
 import { CategorySelect } from "../catalog/CategorySelect";
 import { ProductCard } from "../catalog/ProductCard";
 import { useCatalogBrowse, useDefaultStore, useProductSearch } from "../catalog/hooks";
@@ -60,43 +61,10 @@ export function RegisterPage() {
 
   const modalOpen = showTender || receipt !== null;
 
-  useEffect(() => {
-    if (modalOpen) return;
-
-    const SCAN_IDLE_MS = 80;
-    let buffer = "";
-    let lastKeyAt = 0;
-
-    function onKeyDown(e: KeyboardEvent) {
-      const target = e.target as HTMLElement | null;
-      const isSearchInput = target?.tagName === "INPUT" && target === searchInputRef.current;
-      const isOtherEditable =
-        !isSearchInput &&
-        (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable);
-      if (isSearchInput || isOtherEditable) return;
-
-      const now = performance.now();
-      if (now - lastKeyAt > SCAN_IDLE_MS) buffer = "";
-      lastKeyAt = now;
-
-      if (e.key === "Enter" || e.key === "Tab") {
-        if (buffer.trim()) {
-          e.preventDefault();
-          const code = buffer;
-          buffer = "";
-          void lookupBarcode(code);
-        }
-        return;
-      }
-
-      if (e.key.length === 1) {
-        buffer += e.key;
-      }
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [modalOpen, session?.store_id]);
+  useBarcodeScanner({
+    enabled: !modalOpen,
+    onScan: lookupBarcode,
+  });
 
   if (!session) return null;
 
