@@ -530,6 +530,19 @@ async refundOrder(saleId: string) : Promise<Result<Sale, string>> {
 }
 },
 /**
+ * Edits a sale line's qty/price from the Order Detail page. Gated on
+ * `refund.create` — the same permission that lets a manager/admin reverse
+ * a completed sale also lets them correct one.
+ */
+async updateSaleLine(saleLineId: string, qty: number | null, unitPriceCents: number | null) : Promise<Result<OrderDetail, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_sale_line", { saleLineId, qty, unitPriceCents }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * The Reports page in one call: sales/profit/orders/AOV, payment method
  * breakdown, top products, and a day-by-day table, over the trailing
  * `range_days` (defaults to 30 when omitted).
@@ -624,7 +637,7 @@ export type NewPurchaseOrderLine = { variant_id: string; qty: number; unit_cost_
  * names) plus its priced lines and recorded payments.
  */
 export type OrderDetail = { sale: Sale; customer_name: string | null; cashier_name: string; lines: OrderLine[]; payments: Payment[] }
-export type OrderLine = { product_name: string; sku: string; qty: number; unit_price_cents: number; line_total_cents: number }
+export type OrderLine = { id: string; product_name: string; sku: string; qty: number; unit_price_cents: number; line_total_cents: number }
 /**
  * A denormalized row for the Orders list: sale header plus the names and
  * item count the table renders, without per-row follow-up queries.
