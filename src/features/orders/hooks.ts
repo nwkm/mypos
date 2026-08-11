@@ -27,3 +27,15 @@ export function useRefundOrder() {
     },
   });
 }
+
+export function useUpdateSaleLine(saleId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: { saleLineId: string; qty?: number; unitPriceCents?: number }) =>
+      ordersApi.updateLine(patch.saleLineId, patch),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(["orderDetail", saleId], detail);
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+}

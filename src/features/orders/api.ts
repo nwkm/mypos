@@ -8,4 +8,7 @@ export const ordersApi = {
   detail: (saleId: string) => unwrap(commands.getOrderDetail(saleId)),
 
   refund: (saleId: string) => unwrap(commands.refundOrder(saleId)),
+
+  updateLine: (saleLineId: string, patch: { qty?: number; unitPriceCents?: number }) =>
+    unwrap(commands.updateSaleLine(saleLineId, patch.qty ?? null, patch.unitPriceCents ?? null)),
 };
