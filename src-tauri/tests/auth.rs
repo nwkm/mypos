@@ -1,3 +1,4 @@
+use pos_lib::db::repositories::users::NewUserProfile;
 use pos_lib::db::repositories::{roles, stores, users};
 use pos_lib::db::{self, DbPool};
 use pos_lib::services::auth_service::{self, AuthError};
@@ -16,9 +17,23 @@ async fn logs_in_with_correct_pin() {
     let role = roles::get_or_create(&pool, "cashier", roles::CASHIER_PERMISSIONS)
         .await
         .expect("role");
-    let user = users::create_user(&pool, &store.id, "Alice", "4242", &role.id)
-        .await
-        .expect("user");
+    let user = users::create_user(
+        &pool,
+        &store.id,
+        "Alice",
+        "4242",
+        &role.id,
+        NewUserProfile {
+            email: None,
+            phone: None,
+            username: None,
+            employee_code: None,
+            hire_date: None,
+            manager_id: None,
+        },
+    )
+    .await
+    .expect("user");
 
     let authed = auth_service::login(&pool, &user.id, "4242")
         .await
@@ -35,9 +50,23 @@ async fn rejects_wrong_pin() {
     let role = roles::get_or_create(&pool, "cashier", roles::CASHIER_PERMISSIONS)
         .await
         .expect("role");
-    let user = users::create_user(&pool, &store.id, "Alice", "4242", &role.id)
-        .await
-        .expect("user");
+    let user = users::create_user(
+        &pool,
+        &store.id,
+        "Alice",
+        "4242",
+        &role.id,
+        NewUserProfile {
+            email: None,
+            phone: None,
+            username: None,
+            employee_code: None,
+            hire_date: None,
+            manager_id: None,
+        },
+    )
+    .await
+    .expect("user");
 
     let err = auth_service::login(&pool, &user.id, "0000")
         .await
@@ -52,9 +81,23 @@ async fn locks_out_after_repeated_failures() {
     let role = roles::get_or_create(&pool, "cashier", roles::CASHIER_PERMISSIONS)
         .await
         .expect("role");
-    let user = users::create_user(&pool, &store.id, "Alice", "4242", &role.id)
-        .await
-        .expect("user");
+    let user = users::create_user(
+        &pool,
+        &store.id,
+        "Alice",
+        "4242",
+        &role.id,
+        NewUserProfile {
+            email: None,
+            phone: None,
+            username: None,
+            employee_code: None,
+            hire_date: None,
+            manager_id: None,
+        },
+    )
+    .await
+    .expect("user");
 
     for _ in 0..4 {
         let err = auth_service::login(&pool, &user.id, "0000")
@@ -83,9 +126,23 @@ async fn successful_login_resets_failed_attempts() {
     let role = roles::get_or_create(&pool, "cashier", roles::CASHIER_PERMISSIONS)
         .await
         .expect("role");
-    let user = users::create_user(&pool, &store.id, "Alice", "4242", &role.id)
-        .await
-        .expect("user");
+    let user = users::create_user(
+        &pool,
+        &store.id,
+        "Alice",
+        "4242",
+        &role.id,
+        NewUserProfile {
+            email: None,
+            phone: None,
+            username: None,
+            employee_code: None,
+            hire_date: None,
+            manager_id: None,
+        },
+    )
+    .await
+    .expect("user");
 
     auth_service::login(&pool, &user.id, "0000")
         .await

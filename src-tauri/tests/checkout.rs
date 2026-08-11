@@ -43,14 +43,25 @@ async fn seed(pool: &DbPool, price_cents: i64, tax_rate_bps: i32) -> Fixture {
             name: "Widget",
             description: None,
             tax_rate_id: Some(&tax_rate.id),
+            supplier_id: None,
+            image_path: None,
         },
     )
     .await
     .expect("product");
 
-    let variant = products::create_variant(pool, &product.id, "WID-1", "Widget")
-        .await
-        .expect("variant");
+    let variant = products::create_variant(
+        pool,
+        &product.id,
+        products::NewVariant {
+            sku: "WID-1",
+            name: "Widget",
+            cost_cents: 0,
+            low_stock_threshold: 0,
+        },
+    )
+    .await
+    .expect("variant");
 
     products::set_price(pool, &variant.id, &store.id, price_cents, 0)
         .await
@@ -71,6 +82,7 @@ fn checkout_input(fx: &Fixture, sale_id: &str, qty: i32, tendered_cents: i64) ->
         terminal_id: fx.terminal_id.clone(),
         shift_id: None,
         cashier_id: fx.cashier_id.clone(),
+        customer_id: None,
         lines: vec![CartLine {
             variant_id: fx.variant_id.clone(),
             qty,
@@ -166,6 +178,7 @@ async fn rejects_empty_cart() {
             terminal_id,
             shift_id: None,
             cashier_id: cashier.id,
+            customer_id: None,
             lines: vec![],
             payments: vec![],
         },

@@ -31,14 +31,25 @@ async fn seed(pool: &DbPool) -> Fixture {
             name: "Widget",
             description: None,
             tax_rate_id: None,
+            supplier_id: None,
+            image_path: None,
         },
     )
     .await
     .expect("product");
 
-    let variant = products::create_variant(pool, &product.id, "WID-1", "Widget")
-        .await
-        .expect("variant");
+    let variant = products::create_variant(
+        pool,
+        &product.id,
+        products::NewVariant {
+            sku: "WID-1",
+            name: "Widget",
+            cost_cents: 0,
+            low_stock_threshold: 0,
+        },
+    )
+    .await
+    .expect("variant");
 
     products::set_price(pool, &variant.id, &store.id, 1000, 0)
         .await
@@ -106,6 +117,7 @@ async fn expected_cash_reconciles_cash_sales_and_cash_movements() {
             terminal_id: fx.terminal_id.clone(),
             shift_id: Some(shift.id.clone()),
             cashier_id: fx.cashier_id.clone(),
+            customer_id: None,
             lines: vec![CartLine {
                 variant_id: fx.variant_id.clone(),
                 qty: 1,

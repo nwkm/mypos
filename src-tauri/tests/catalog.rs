@@ -25,9 +25,18 @@ async fn creates_category_and_lists_it() {
     let (pool, _dir) = test_db().await;
     let store_id = seed_store(&pool).await;
 
-    categories::create(&pool, &store_id, "Beverages", None)
-        .await
-        .expect("create category");
+    categories::create(
+        &pool,
+        categories::NewCategory {
+            store_id: &store_id,
+            name: "Beverages",
+            parent_id: None,
+            icon: None,
+            description: None,
+        },
+    )
+    .await
+    .expect("create category");
 
     let all = categories::list(&pool, &store_id).await.expect("list");
     assert_eq!(all.len(), 1);
@@ -51,14 +60,25 @@ async fn creates_product_variant_price_and_finds_by_barcode() {
             name: "Whole Milk 1L",
             description: None,
             tax_rate_id: Some(&tax_rate.id),
+            supplier_id: None,
+            image_path: None,
         },
     )
     .await
     .expect("create product");
 
-    let variant = products::create_variant(&pool, &product.id, "MILK-1L", "1L")
-        .await
-        .expect("create variant");
+    let variant = products::create_variant(
+        &pool,
+        &product.id,
+        products::NewVariant {
+            sku: "MILK-1L",
+            name: "1L",
+            cost_cents: 0,
+            low_stock_threshold: 0,
+        },
+    )
+    .await
+    .expect("create variant");
 
     products::add_barcode(&pool, &variant.id, "0123456789012")
         .await
@@ -95,14 +115,25 @@ async fn searches_catalog_via_fts5_prefix_match() {
             name: "Whole Milk 1L",
             description: None,
             tax_rate_id: None,
+            supplier_id: None,
+            image_path: None,
         },
     )
     .await
     .expect("create product");
 
-    products::create_variant(&pool, &product.id, "MILK-1L", "1L")
-        .await
-        .expect("create variant");
+    products::create_variant(
+        &pool,
+        &product.id,
+        products::NewVariant {
+            sku: "MILK-1L",
+            name: "1L",
+            cost_cents: 0,
+            low_stock_threshold: 0,
+        },
+    )
+    .await
+    .expect("create variant");
 
     let results = products::search(&pool, &store_id, "mil", 10)
         .await
@@ -130,14 +161,25 @@ async fn search_is_scoped_to_store() {
             name: "Widget",
             description: None,
             tax_rate_id: None,
+            supplier_id: None,
+            image_path: None,
         },
     )
     .await
     .expect("create product");
 
-    products::create_variant(&pool, &product.id, "WID-1", "Widget")
-        .await
-        .expect("create variant");
+    products::create_variant(
+        &pool,
+        &product.id,
+        products::NewVariant {
+            sku: "WID-1",
+            name: "Widget",
+            cost_cents: 0,
+            low_stock_threshold: 0,
+        },
+    )
+    .await
+    .expect("create variant");
 
     let results_b = products::search(&pool, &store_b, "widget", 10)
         .await
@@ -153,12 +195,30 @@ async fn browse_filters_by_category_and_reports_stock() {
         .await
         .expect("actor");
 
-    let drinks = categories::create(&pool, &store_id, "Drinks", None)
-        .await
-        .expect("create category");
-    let snacks = categories::create(&pool, &store_id, "Snacks", None)
-        .await
-        .expect("create category");
+    let drinks = categories::create(
+        &pool,
+        categories::NewCategory {
+            store_id: &store_id,
+            name: "Drinks",
+            parent_id: None,
+            icon: None,
+            description: None,
+        },
+    )
+    .await
+    .expect("create category");
+    let snacks = categories::create(
+        &pool,
+        categories::NewCategory {
+            store_id: &store_id,
+            name: "Snacks",
+            parent_id: None,
+            icon: None,
+            description: None,
+        },
+    )
+    .await
+    .expect("create category");
 
     let milk = products::create_product(
         &pool,
@@ -168,13 +228,24 @@ async fn browse_filters_by_category_and_reports_stock() {
             name: "Whole Milk 1L",
             description: None,
             tax_rate_id: None,
+            supplier_id: None,
+            image_path: None,
         },
     )
     .await
     .expect("create product");
-    let milk_variant = products::create_variant(&pool, &milk.id, "MILK-1L", "1L")
-        .await
-        .expect("create variant");
+    let milk_variant = products::create_variant(
+        &pool,
+        &milk.id,
+        products::NewVariant {
+            sku: "MILK-1L",
+            name: "1L",
+            cost_cents: 0,
+            low_stock_threshold: 0,
+        },
+    )
+    .await
+    .expect("create variant");
     products::set_price(&pool, &milk_variant.id, &store_id, 249, 0)
         .await
         .expect("set price");
@@ -190,13 +261,24 @@ async fn browse_filters_by_category_and_reports_stock() {
             name: "Potato Chips",
             description: None,
             tax_rate_id: None,
+            supplier_id: None,
+            image_path: None,
         },
     )
     .await
     .expect("create product");
-    products::create_variant(&pool, &chips.id, "CHIP-1", "Chips")
-        .await
-        .expect("create variant");
+    products::create_variant(
+        &pool,
+        &chips.id,
+        products::NewVariant {
+            sku: "CHIP-1",
+            name: "Chips",
+            cost_cents: 0,
+            low_stock_threshold: 0,
+        },
+    )
+    .await
+    .expect("create variant");
 
     // Filtering by category returns only that category's products.
     let drinks_only = products::browse(&pool, &store_id, Some(&drinks.id), 25, 0)
