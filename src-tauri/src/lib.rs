@@ -80,6 +80,7 @@ pub fn run() {
         commands::orders::list_orders,
         commands::orders::get_order_detail,
         commands::orders::refund_order,
+        commands::orders::update_sale_line,
         commands::reports::sales_report,
         commands::reports::analytics_report,
         commands::media::save_product_image,

@@ -54,3 +54,26 @@ pub async fn refund_order(state: State<'_, AppState>, sale_id: String) -> Result
         .await
         .map_err(|e| e.to_string())
 }
+
+/// Edits a sale line's qty/price from the Order Detail page. Gated on
+/// `refund.create` — the same permission that lets a manager/admin reverse
+/// a completed sale also lets them correct one.
+#[tauri::command]
+#[specta::specta]
+pub async fn update_sale_line(
+    state: State<'_, AppState>,
+    sale_line_id: String,
+    qty: Option<i32>,
+    unit_price_cents: Option<i64>,
+) -> Result<OrderDetail, String> {
+    let session = require_permission(&state, REFUND_CREATE)?;
+    orders::update_line(
+        &state.db,
+        &sale_line_id,
+        qty,
+        unit_price_cents,
+        &session.user.id,
+    )
+    .await
+    .map_err(|e| e.to_string())
+}

@@ -129,6 +129,58 @@ pub async fn record_consumptions(
     Ok(())
 }
 
+/// Reverses the most recent FIFO consumptions for a sale line, in LIFO
+/// order, crediting `qty_remaining` back to the lots they were drawn from.
+/// Rows with no `cost_lot_id` (fallback-cost draws, no lot to credit) are
+/// simply reduced/removed. Used when a sale line's qty is edited down.
+pub async fn return_fifo(
+    tx: &mut Transaction<'_, Sqlite>,
+    sale_line_id: &str,
+    qty_to_return: i32,
+) -> Result<(), sqlx::Error> {
+    let rows: Vec<(String, Option<String>, i32)> = sqlx::query_as(
+        "SELECT id, cost_lot_id, qty FROM sale_line_cost_consumptions
+         WHERE sale_line_id = ? ORDER BY created_at DESC, id DESC",
+    )
+    .bind(sale_line_id)
+    .fetch_all(&mut **tx)
+    .await?;
+
+    let mut remaining = qty_to_return;
+
+    for (row_id, cost_lot_id, row_qty) in rows {
+        if remaining <= 0 {
+            break;
+        }
+        let taken = remaining.min(row_qty);
+
+        if taken == row_qty {
+            sqlx::query("DELETE FROM sale_line_cost_consumptions WHERE id = ?")
+                .bind(&row_id)
+                .execute(&mut **tx)
+                .await?;
+        } else {
+            sqlx::query("UPDATE sale_line_cost_consumptions SET qty = qty - ? WHERE id = ?")
+                .bind(taken)
+                .bind(&row_id)
+                .execute(&mut **tx)
+                .await?;
+        }
+
+        if let Some(lot_id) = cost_lot_id {
+            sqlx::query("UPDATE cost_lots SET qty_remaining = qty_remaining + ? WHERE id = ?")
+                .bind(taken)
+                .bind(&lot_id)
+                .execute(&mut **tx)
+                .await?;
+        }
+
+        remaining -= taken;
+    }
+
+    Ok(())
+}
+
 /// Remaining cost lots for a variant, oldest first — what the product page
 /// shows as "what's currently costed at what price".
 pub async fn list_for_variant(pool: &DbPool, variant_id: &str) -> Result<Vec<CostLot>, sqlx::Error> {
