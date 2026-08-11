@@ -73,7 +73,7 @@ export function Sidebar() {
 
       <div className="shrink-0 border-t border-slate-800 p-2">
         {collapsed ? (
-          <div className="flex justify-center gap-1">
+          <div className="flex flex-col items-center gap-1">
             {LANGUAGES.map(({ locale: l, flag }) => (
               <button
                 key={l}
