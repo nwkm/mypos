@@ -5,6 +5,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useController, useForm, type Control } from "react-hook-form";
 import { z } from "zod";
 import { FormField, inputClassName, textareaClassName } from "../../components/ui/FormField";
+import { useBarcodeScanner } from "../../hooks/useBarcodeScanner";
+import { ScanToast, useScanToast } from "../../components/ui/ScanToast";
 import { useSuppliers } from "../suppliers/hooks";
 import { useCategories, useCreateProduct, useProductEditDetail, useTaxRates, useUpdateProduct } from "./hooks";
 import { catalogApi } from "./api";
@@ -231,7 +233,7 @@ function CostLotsPanel({ variantId }: { variantId: string }) {
   );
 }
 
-export function ProductForm({ storeId, productId }: { storeId: string; productId?: string }) {
+export function ProductForm({ storeId, productId, initialBarcode }: { storeId: string; productId?: string; initialBarcode?: string }) {
   const t = useT();
   const navigate = useNavigate();
   const isEdit = !!productId;
@@ -246,6 +248,7 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
   const [imageError, setImageError] = useState<string | null>(null);
   const [currency, setCurrency] = useState<Currency>("USD");
   const [gain, setGain] = useState(GAIN_OPTIONS[0]);
+  const { toast, show: showToast } = useScanToast();
 
   const existingImagePath = editDetail?.image_path ?? null;
   const imagePreviewUrl = useMemo(() => {
@@ -272,7 +275,7 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
     formState: { errors, isSubmitting },
   } = useForm<ProductFormInput, unknown, ProductFormValues>({
     resolver: zodResolver(productFormSchema),
-    defaultValues: { name: "", sku: "", priceDollars: 0, costDollars: 0, stockQty: 0, lowStockThreshold: 0 },
+    defaultValues: { name: "", sku: "", barcode: initialBarcode, priceDollars: 0, costDollars: 0, stockQty: 0, lowStockThreshold: 0 },
   });
 
   useEffect(() => {
@@ -344,15 +347,25 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
 
   const mutation = isEdit ? updateProduct : createProduct;
 
+  useBarcodeScanner({
+    enabled: true,
+    onScan: (code) => {
+      setValue("barcode", code, { shouldValidate: true });
+      showToast(t("catalog.form.barcodeScanned"), "success");
+    },
+  });
+
   if (isEdit && editDetailQuery.isLoading) {
     return <p className="text-sm text-slate-400">{t("catalog.form.loadingProduct")}</p>;
   }
 
   return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      className="flex max-h-[calc(100vh-160px)] flex-col gap-4 overflow-y-auto"
-    >
+    <>
+      <ScanToast toast={toast} />
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="flex max-h-[calc(100vh-160px)] flex-col gap-4 overflow-y-auto"
+      >
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-[200px_1fr]">
         <div className="flex flex-col items-center gap-2">
           {imagePreviewUrl ? (
@@ -518,5 +531,6 @@ export function ProductForm({ storeId, productId }: { storeId: string; productId
         {mutation.isError && <p className="text-sm text-red-600">{(mutation.error as Error).message}</p>}
       </div>
     </form>
+    </>
   );
 }

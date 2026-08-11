@@ -54,6 +54,7 @@ export function ProductsPage() {
       </button>
       <Link
         to="/products/new"
+        search={{ barcode: undefined }}
         className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-blue-600 hover:bg-blue-50"
       >
         {t("catalog.products.newProduct")}
