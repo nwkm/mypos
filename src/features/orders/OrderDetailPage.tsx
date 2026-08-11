@@ -3,23 +3,108 @@ import { Link, useParams } from "@tanstack/react-router";
 import { usePageHeader } from "../../stores/pageHeaderStore";
 import { PageCard } from "../../components/ui/PageCard";
 import { StatusPill } from "../../components/ui/StatusPill";
+import { EditableActions, EditableValue } from "../../components/ui/EditableCell";
+import { useInlineEdit } from "../../components/ui/useInlineEdit";
+import type { OrderLine } from "../../lib/ipc/bindings";
 import { formatMoney, formatDateTime } from "../../lib/format";
 import { formatOrderNumber } from "../checkout/orderNumber";
 import { InvoiceModal } from "../checkout/InvoiceModal";
 import { invoiceDataFromOrderDetail } from "../checkout/invoiceData";
 import { useDefaultStore } from "../catalog/hooks";
-import { useOrderDetail, useRefundOrder } from "./hooks";
+import { useOrderDetail, useRefundOrder, useUpdateSaleLine } from "./hooks";
 import { useT } from "../../i18n/useT";
+
+function centsToEditString(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+function parsePriceInput(s: string): number | null {
+  const dollars = parseFloat(s);
+  if (Number.isNaN(dollars) || dollars < 0) return null;
+  return Math.round(dollars * 100);
+}
+
+function parseQtyInput(s: string): number | null {
+  const qty = parseInt(s, 10);
+  if (Number.isNaN(qty) || qty < 1) return null;
+  return qty;
+}
+
+function OrderLineRow({
+  line,
+  original,
+  isVoided,
+  onSaveQty,
+  onSavePrice,
+}: {
+  line: OrderLine;
+  original: { qty: number; unit_price_cents: number };
+  isVoided: boolean;
+  onSaveQty: (qty: number) => Promise<unknown>;
+  onSavePrice: (unitPriceCents: number) => Promise<unknown>;
+}) {
+  const qtyState = useInlineEdit({
+    value: line.qty,
+    originalValue: original.qty,
+    toEditString: (n) => String(n),
+    parse: parseQtyInput,
+    onSave: onSaveQty,
+  });
+  const priceState = useInlineEdit({
+    value: line.unit_price_cents,
+    originalValue: original.unit_price_cents,
+    toEditString: centsToEditString,
+    parse: parsePriceInput,
+    onSave: onSavePrice,
+  });
+
+  return (
+    <tr className="border-t border-slate-100 bg-white even:bg-rose-50/40">
+      <td className="px-3 py-2 text-slate-900 first:pl-1">{line.product_name}</td>
+      <td className="px-3 py-2 text-right">
+        <EditableValue state={qtyState} value={line.qty} format={(n) => String(n)} />
+      </td>
+      <td className="py-2 pl-2 pr-3">
+        <EditableActions state={qtyState} disabled={isVoided} />
+      </td>
+      <td className="px-3 py-2 text-right text-slate-500">
+        <EditableValue state={priceState} value={line.unit_price_cents} format={formatMoney} />
+      </td>
+      <td className="py-2 pl-2 pr-3">
+        <EditableActions state={priceState} disabled={isVoided} />
+      </td>
+      <td className="px-3 py-2 text-right font-semibold last:pr-1">{formatMoney(line.line_total_cents)}</td>
+    </tr>
+  );
+}
 
 export function OrderDetailPage() {
   const t = useT();
   const { saleId } = useParams({ from: "/_app/orders/$saleId" });
   const detailQuery = useOrderDetail(saleId);
   const refundOrder = useRefundOrder();
+  const updateSaleLine = useUpdateSaleLine(saleId);
   const storeQuery = useDefaultStore();
   const [showConfirm, setShowConfirm] = useState(false);
   const [showInvoice, setShowInvoice] = useState(false);
   const detail = detailQuery.data;
+
+  // Snapshot each line's starting qty/price the first time this sale's detail
+  // loads, so "undo" always reverts to what the page opened with rather than
+  // the last edit. Reset (and re-snapshot) whenever the route's saleId changes.
+  const [originals, setOriginals] = useState<{
+    saleId: string;
+    values: Record<string, { qty: number; unit_price_cents: number }>;
+  } | null>(null);
+  if (detail && originals?.saleId !== saleId) {
+    setOriginals({
+      saleId: saleId as string,
+      values: Object.fromEntries(
+        detail.lines.map((line) => [line.id, { qty: line.qty, unit_price_cents: line.unit_price_cents }]),
+      ),
+    });
+  }
+  const originalValues = originals?.saleId === saleId ? originals.values : null;
 
   usePageHeader(
     detail
@@ -53,21 +138,30 @@ export function OrderDetailPage() {
             <tr>
               <th className="px-3 pb-2 font-medium first:pl-1">{t("orders.detail.colItem")}</th>
               <th className="px-3 pb-2 text-right font-medium">{t("common.quantity")}</th>
+              <th className="py-2 pl-2 pr-3" />
               <th className="px-3 pb-2 text-right font-medium">{t("common.price")}</th>
+              <th className="py-2 pl-2 pr-3" />
               <th className="px-3 pb-2 text-right font-medium last:pr-1">{t("common.total")}</th>
             </tr>
           </thead>
           <tbody>
-            {lines.map((line, i) => (
-              <tr key={i} className="border-t border-slate-100 bg-white even:bg-rose-50/40">
-                <td className="px-3 py-2 text-slate-900 first:pl-1">{line.product_name}</td>
-                <td className="px-3 py-2 text-right">{line.qty}</td>
-                <td className="px-3 py-2 text-right text-slate-500">{formatMoney(line.unit_price_cents)}</td>
-                <td className="px-3 py-2 text-right font-semibold last:pr-1">{formatMoney(line.line_total_cents)}</td>
-              </tr>
+            {lines.map((line) => (
+              <OrderLineRow
+                key={line.id}
+                line={line}
+                original={originalValues?.[line.id] ?? { qty: line.qty, unit_price_cents: line.unit_price_cents }}
+                isVoided={isVoided}
+                onSaveQty={(qty) => updateSaleLine.mutateAsync({ saleLineId: line.id, qty })}
+                onSavePrice={(unitPriceCents) =>
+                  updateSaleLine.mutateAsync({ saleLineId: line.id, unitPriceCents })
+                }
+              />
             ))}
           </tbody>
         </table>
+        {updateSaleLine.isError && (
+          <p className="mt-2 text-sm text-red-600">{(updateSaleLine.error as Error).message}</p>
+        )}
 
         <div className="mt-4 flex justify-end border-t border-slate-200 pt-3">
           <div className="w-1/2 space-y-1 text-sm">
