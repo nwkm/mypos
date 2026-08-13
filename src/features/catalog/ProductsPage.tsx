@@ -80,7 +80,15 @@ export function ProductsPage() {
           columns={[
             {
               header: t("catalog.products.colProduct"),
-              render: (p) => <span className="font-semibold text-slate-900">{p.name}</span>,
+              render: (p) => (
+                <Link
+                  to="/products/$productId/edit"
+                  params={{ productId: p.product_id }}
+                  className="font-semibold text-blue-600 hover:underline"
+                >
+                  {p.name}
+                </Link>
+              ),
             },
             { header: t("catalog.products.colSku"), render: (p) => <span className="text-slate-500">{p.sku}</span> },
             {

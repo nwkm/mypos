@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useController, useForm, type Control } from "react-hook-form";
+import { useController, useForm, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
 import { FormField, inputClassName, textareaClassName } from "../../components/ui/FormField";
 import { useBarcodeScanner } from "../../hooks/useBarcodeScanner";
 import { ScanToast, useScanToast } from "../../components/ui/ScanToast";
+import { Ean13Barcode } from "./Ean13Barcode";
 import { useSuppliers } from "../suppliers/hooks";
 import { useCategories, useCreateProduct, useProductEditDetail, useTaxRates, useUpdateProduct } from "./hooks";
 import { catalogApi } from "./api";
@@ -278,6 +279,8 @@ export function ProductForm({ storeId, productId, initialBarcode }: { storeId: s
     defaultValues: { name: "", sku: "", barcode: initialBarcode, priceDollars: 0, costDollars: 0, stockQty: 0, lowStockThreshold: 0 },
   });
 
+  const barcodeValue = useWatch({ control, name: "barcode" }) ?? "";
+
   useEffect(() => {
     if (!editDetail) return;
     reset({
@@ -419,6 +422,9 @@ export function ProductForm({ storeId, productId, initialBarcode }: { storeId: s
 
             <FormField label={t("catalog.form.barcode")}>
               <input {...register("barcode")} className={inputClassName} />
+              <div className="flex justify-end">
+                <Ean13Barcode value={barcodeValue} />
+              </div>
             </FormField>
           </div>
 

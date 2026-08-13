@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { ScanBarcode, Search } from "lucide-react";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useBarcodeScanner } from "../../hooks/useBarcodeScanner";
 import { CategorySelect } from "../catalog/CategorySelect";
@@ -100,6 +100,10 @@ export function RegisterPage() {
             size={16}
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
           />
+          <ScanBarcode
+            size={16}
+            className="pointer-events-none absolute left-8 top-1/2 -translate-y-1/2 text-slate-400"
+          />
           <input
             ref={searchInputRef}
             value={query}
@@ -111,7 +115,7 @@ export function RegisterPage() {
               }
             }}
             placeholder={t("checkout.register.searchPlaceholder")}
-            className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-14 pr-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
             autoFocus
           />
         </div>
