@@ -70,13 +70,14 @@ export function RegisterPage() {
 
   const products = isSearching ? (searchQuery.data ?? []) : (browseQuery.data ?? []);
 
-  async function handleTenderConfirm(payments: PaymentInput[]) {
+  async function handleTenderConfirm(payments: PaymentInput[], isDownPayment: boolean) {
     const result = await checkout.mutateAsync({
       sale_id: crypto.randomUUID(),
       shift_id: openShiftQuery.data?.id ?? null,
       customer_id: customerId,
       lines: toCartLines(lines),
       payments,
+      is_down_payment: isDownPayment,
     });
     setSoldLines(lines);
     setReceipt(result);

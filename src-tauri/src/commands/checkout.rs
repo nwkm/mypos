@@ -26,6 +26,7 @@ pub struct CheckoutRequest {
     pub customer_id: Option<String>,
     pub lines: Vec<CartLine>,
     pub payments: Vec<PaymentInput>,
+    pub is_down_payment: bool,
 }
 
 #[tauri::command]
@@ -55,6 +56,7 @@ pub async fn checkout_sale(
             customer_id: request.customer_id,
             lines: request.lines,
             payments: request.payments,
+            is_down_payment: request.is_down_payment,
         },
     )
     .await

@@ -31,6 +31,11 @@ pub struct CheckoutInput {
     pub customer_id: Option<String>,
     pub lines: Vec<CartLine>,
     pub payments: Vec<PaymentInput>,
+    /// When true, `payments` is treated as a down payment rather than full
+    /// tender: any amount from 1 cent up to the total is accepted (instead
+    /// of requiring the total to be covered), and the sale is recorded as
+    /// 'incomplete' unless the down payment happens to cover the total.
+    pub is_down_payment: bool,
 }
 
 #[derive(Debug, Clone, Copy, serde::Serialize, specta::Type)]
@@ -49,6 +54,10 @@ pub enum CheckoutError {
     VariantNotFound(String),
     #[error(transparent)]
     Tender(#[from] TenderError),
+    #[error("down payment must be greater than zero")]
+    InvalidDownPayment,
+    #[error("down payment of {tendered} cannot exceed the total of {total}")]
+    DownPaymentExceedsTotal { tendered: Money, total: Money },
     #[error(transparent)]
     Db(#[from] sqlx::Error),
 }
@@ -176,15 +185,34 @@ pub async fn checkout(pool: &DbPool, input: CheckoutInput) -> Result<SaleReceipt
         priced_lines.push((line, pricing));
     }
 
-    let tenders: Vec<Tender> = input
-        .payments
-        .iter()
-        .map(|p| Tender {
-            method: p.method.clone(),
-            amount: Money::cents(p.amount_cents),
-        })
-        .collect();
-    let change_due = settle_tender(&tenders, total)?;
+    let (status, change_due) = if input.is_down_payment {
+        let tendered_cents: i64 = input.payments.iter().map(|p| p.amount_cents).sum();
+        if tendered_cents <= 0 {
+            return Err(CheckoutError::InvalidDownPayment);
+        }
+        if tendered_cents > total.as_cents() {
+            return Err(CheckoutError::DownPaymentExceedsTotal {
+                tendered: Money::cents(tendered_cents),
+                total,
+            });
+        }
+        let status = if tendered_cents >= total.as_cents() {
+            "completed"
+        } else {
+            "incomplete"
+        };
+        (status, Money::ZERO)
+    } else {
+        let tenders: Vec<Tender> = input
+            .payments
+            .iter()
+            .map(|p| Tender {
+                method: p.method.clone(),
+                amount: Money::cents(p.amount_cents),
+            })
+            .collect();
+        ("completed", settle_tender(&tenders, total)?)
+    };
 
     let sale = sales::insert_sale(
         &mut tx,
@@ -199,6 +227,7 @@ pub async fn checkout(pool: &DbPool, input: CheckoutInput) -> Result<SaleReceipt
             discount_cents: discount_total.as_cents(),
             tax_cents: tax_total.as_cents(),
             total_cents: total.as_cents(),
+            status,
         },
     )
     .await?;

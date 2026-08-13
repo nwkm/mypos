@@ -500,6 +500,7 @@ async fn main() {
                     method: if i % 2 == 0 { "cash" } else { "card_manual" }.to_string(),
                     amount_cents: total,
                 }],
+                is_down_payment: false,
             },
         )
         .await;

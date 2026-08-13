@@ -128,6 +128,7 @@ async fn expected_cash_reconciles_cash_sales_and_cash_movements() {
                 method: "cash".to_string(),
                 amount_cents: 1000,
             }],
+            is_down_payment: false,
         },
     )
     .await

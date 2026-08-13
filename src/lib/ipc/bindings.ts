@@ -630,7 +630,7 @@ export type Category = { id: string; store_id: string; name: string; parent_id: 
  * what the Categories admin page needs in one query.
  */
 export type CategoryWithCount = { id: string; store_id: string; name: string; parent_id: string | null; icon: string | null; description: string | null; product_count: number }
-export type CheckoutRequest = { sale_id: string; shift_id: string | null; customer_id: string | null; lines: CartLine[]; payments: PaymentInput[] }
+export type CheckoutRequest = { sale_id: string; shift_id: string | null; customer_id: string | null; lines: CartLine[]; payments: PaymentInput[]; is_down_payment: boolean }
 export type CostLot = { id: string; store_id: string; variant_id: string; unit_cost_cents: number; qty_received: number; qty_remaining: number; received_at: number }
 export type CreatePurchaseOrderInput = { store_id: string; supplier_id: string; reference: string; lines: NewPurchaseOrderLine[]; created_by: string | null }
 export type Customer = { id: string; store_id: string; name: string; phone: string | null; email: string | null; loyalty_points: number; notes: string | null; updated_at: number; version: number; deleted: boolean }

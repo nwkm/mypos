@@ -93,6 +93,7 @@ fn checkout_input(fx: &Fixture, sale_id: &str, qty: i32, tendered_cents: i64) ->
             method: "cash".to_string(),
             amount_cents: tendered_cents,
         }],
+        is_down_payment: false,
     }
 }
 
@@ -181,6 +182,7 @@ async fn rejects_empty_cart() {
             customer_id: None,
             lines: vec![],
             payments: vec![],
+            is_down_payment: false,
         },
     )
     .await
@@ -247,4 +249,70 @@ async fn quote_cart_rejects_unknown_variant() {
     .expect_err("should reject unknown variant");
 
     assert!(matches!(err, CheckoutError::VariantNotFound(_)));
+}
+
+#[tokio::test]
+async fn down_payment_under_total_creates_incomplete_sale() {
+    let (pool, _dir) = test_db().await;
+    let fx = seed(&pool, 1000, 0).await; // $10.00, no tax
+
+    let mut input = checkout_input(&fx, &uuid::Uuid::now_v7().to_string(), 1, 400);
+    input.is_down_payment = true;
+    let receipt = sale_service::checkout(&pool, input).await.expect("checkout");
+
+    assert_eq!(receipt.sale.status, "incomplete");
+    assert_eq!(receipt.sale.total_cents, 1000);
+    assert_eq!(receipt.payments.len(), 1);
+    assert_eq!(receipt.payments[0].amount_cents, 400);
+    assert_eq!(receipt.change_due_cents, 0);
+
+    // stock still moves on a down-payment sale, same as a fully-paid one
+    let stock = inventory::get_stock_level(&pool, &fx.store_id, &fx.variant_id)
+        .await
+        .expect("stock level");
+    assert_eq!(stock, -1);
+}
+
+#[tokio::test]
+async fn down_payment_covering_full_total_creates_completed_sale() {
+    let (pool, _dir) = test_db().await;
+    let fx = seed(&pool, 1000, 0).await;
+
+    let mut input = checkout_input(&fx, &uuid::Uuid::now_v7().to_string(), 1, 1000);
+    input.is_down_payment = true;
+    let receipt = sale_service::checkout(&pool, input).await.expect("checkout");
+
+    assert_eq!(receipt.sale.status, "completed");
+}
+
+#[tokio::test]
+async fn down_payment_rejects_zero_amount() {
+    let (pool, _dir) = test_db().await;
+    let fx = seed(&pool, 1000, 0).await;
+
+    let mut input = checkout_input(&fx, &uuid::Uuid::now_v7().to_string(), 1, 0);
+    input.is_down_payment = true;
+    input.payments = vec![];
+    let err = sale_service::checkout(&pool, input)
+        .await
+        .expect_err("should reject zero down payment");
+
+    assert!(matches!(err, CheckoutError::InvalidDownPayment));
+}
+
+#[tokio::test]
+async fn down_payment_rejects_amount_exceeding_total() {
+    let (pool, _dir) = test_db().await;
+    let fx = seed(&pool, 1000, 0).await;
+
+    let mut input = checkout_input(&fx, &uuid::Uuid::now_v7().to_string(), 1, 1500);
+    input.is_down_payment = true;
+    let err = sale_service::checkout(&pool, input)
+        .await
+        .expect_err("should reject down payment over total");
+
+    assert!(matches!(
+        err,
+        CheckoutError::DownPaymentExceedsTotal { .. }
+    ));
 }

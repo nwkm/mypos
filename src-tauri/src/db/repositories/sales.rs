@@ -15,6 +15,10 @@ pub struct NewSale<'a> {
     pub discount_cents: i64,
     pub tax_cents: i64,
     pub total_cents: i64,
+    /// 'completed' or 'incomplete' — a checkout tendered as a down payment
+    /// for less than the total is inserted directly as 'incomplete' rather
+    /// than relying on the `sales.status` column default.
+    pub status: &'a str,
 }
 
 pub struct NewSaleLine<'a> {
@@ -53,8 +57,8 @@ pub async fn insert_sale(
 
     sqlx::query(
         "INSERT INTO sales (id, store_id, terminal_id, shift_id, cashier_id, customer_id,
-                             subtotal_cents, discount_cents, tax_cents, total_cents, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                             subtotal_cents, discount_cents, tax_cents, total_cents, status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(new.id)
     .bind(new.store_id)
@@ -66,6 +70,7 @@ pub async fn insert_sale(
     .bind(new.discount_cents)
     .bind(new.tax_cents)
     .bind(new.total_cents)
+    .bind(new.status)
     .bind(created_at)
     .execute(&mut **tx)
     .await?;
@@ -81,7 +86,7 @@ pub async fn insert_sale(
         discount_cents: new.discount_cents,
         tax_cents: new.tax_cents,
         total_cents: new.total_cents,
-        status: "completed".to_string(),
+        status: new.status.to_string(),
         created_at,
     })
 }
