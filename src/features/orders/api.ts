@@ -11,4 +11,9 @@ export const ordersApi = {
 
   updateLine: (saleLineId: string, patch: { qty?: number; unitPriceCents?: number }) =>
     unwrap(commands.updateSaleLine(saleLineId, patch.qty ?? null, patch.unitPriceCents ?? null)),
+
+  toggleStatus: (saleId: string) => unwrap(commands.toggleOrderStatus(saleId)),
+
+  addPayment: (saleId: string, amountCents: number) =>
+    unwrap(commands.addOrderPayment(saleId, amountCents)),
 };

@@ -77,3 +77,33 @@ pub async fn update_sale_line(
     .await
     .map_err(|e| e.to_string())
 }
+
+/// Manually toggles a sale between 'completed' and 'incomplete' from the
+/// Order Detail page. Gated on `refund.create`, the same permission that
+/// lets a manager/admin refund or correct a sale.
+#[tauri::command]
+#[specta::specta]
+pub async fn toggle_order_status(
+    state: State<'_, AppState>,
+    sale_id: String,
+) -> Result<OrderDetail, String> {
+    let session = require_permission(&state, REFUND_CREATE)?;
+    orders::toggle_status(&state.db, &sale_id, &session.user.id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Records a down payment against an existing order from the Order Detail
+/// page. Gated on `refund.create`.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_order_payment(
+    state: State<'_, AppState>,
+    sale_id: String,
+    amount_cents: i64,
+) -> Result<OrderDetail, String> {
+    let session = require_permission(&state, REFUND_CREATE)?;
+    orders::add_payment(&state.db, &sale_id, amount_cents, &session.user.id)
+        .await
+        .map_err(|e| e.to_string())
+}

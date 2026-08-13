@@ -81,6 +81,8 @@ pub fn run() {
         commands::orders::get_order_detail,
         commands::orders::refund_order,
         commands::orders::update_sale_line,
+        commands::orders::toggle_order_status,
+        commands::orders::add_order_payment,
         commands::reports::sales_report,
         commands::reports::analytics_report,
         commands::media::save_product_image,

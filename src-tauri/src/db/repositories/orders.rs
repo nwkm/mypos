@@ -17,6 +17,32 @@ pub enum UpdateLineError {
     Db(#[from] sqlx::Error),
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum ToggleStatusError {
+    #[error("order not found")]
+    NotFound,
+    #[error("a voided order's status can't be changed")]
+    Voided,
+    #[error(transparent)]
+    Db(#[from] sqlx::Error),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum AddPaymentError {
+    #[error("order not found")]
+    NotFound,
+    #[error("this order has been voided and can no longer accept payments")]
+    Voided,
+    #[error("this order is already fully paid")]
+    AlreadyPaid,
+    #[error("payment amount must be greater than zero")]
+    InvalidAmount,
+    #[error("payment amount cannot exceed the remaining balance of {remaining_cents} cents")]
+    ExceedsRemaining { remaining_cents: i64 },
+    #[error(transparent)]
+    Db(#[from] sqlx::Error),
+}
+
 #[derive(Debug, Default)]
 pub struct OrderFilter<'a> {
     pub query: Option<&'a str>,
@@ -119,7 +145,7 @@ pub async fn find_detail(pool: &DbPool, sale_id: &str) -> Result<Option<OrderDet
     .await?;
 
     let payments = sqlx::query_as::<_, Payment>(
-        "SELECT id, sale_id, method, amount_cents, created_at FROM payments WHERE sale_id = ?",
+        "SELECT id, sale_id, method, amount_cents, created_at FROM payments WHERE sale_id = ? ORDER BY created_at ASC",
     )
     .bind(sale_id)
     .fetch_all(pool)
@@ -283,6 +309,16 @@ pub async fn update_line(
     .execute(&mut *tx)
     .await?;
 
+    sqlx::query(
+        "UPDATE sales SET status = 'completed'
+         WHERE id = ? AND status = 'incomplete'
+           AND total_cents <= (SELECT COALESCE(SUM(amount_cents), 0) FROM payments WHERE sale_id = ?)",
+    )
+    .bind(&sale_id)
+    .bind(&sale_id)
+    .execute(&mut *tx)
+    .await?;
+
     crate::db::repositories::audit::record(
         &mut tx,
         &store_id,
@@ -298,6 +334,141 @@ pub async fn update_line(
     tx.commit().await?;
 
     Ok(find_detail(pool, &sale_id)
+        .await?
+        .expect("sale exists — just updated it"))
+}
+
+/// Manually toggles a sale between 'completed' and 'incomplete' — the Order
+/// Detail page's status toggle. Voided sales can't be toggled.
+pub async fn toggle_status(
+    pool: &DbPool,
+    sale_id: &str,
+    actor_id: &str,
+) -> Result<OrderDetail, ToggleStatusError> {
+    let mut tx = pool.begin().await?;
+
+    let row: Option<(String, String)> =
+        sqlx::query_as("SELECT status, store_id FROM sales WHERE id = ?")
+            .bind(sale_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+
+    let Some((status, store_id)) = row else {
+        return Err(ToggleStatusError::NotFound);
+    };
+    if status == "voided" {
+        return Err(ToggleStatusError::Voided);
+    }
+
+    let new_status = if status == "incomplete" {
+        "completed"
+    } else {
+        "incomplete"
+    };
+
+    sqlx::query("UPDATE sales SET status = ? WHERE id = ?")
+        .bind(new_status)
+        .bind(sale_id)
+        .execute(&mut *tx)
+        .await?;
+
+    crate::db::repositories::audit::record(
+        &mut tx,
+        &store_id,
+        None,
+        Some(actor_id),
+        "sale.status_toggled",
+        "sale",
+        sale_id,
+        Some(&serde_json::json!({ "from": status, "to": new_status })),
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(find_detail(pool, sale_id)
+        .await?
+        .expect("sale exists — just updated it"))
+}
+
+/// Records a down payment against an existing order — the Order Detail
+/// page's Payment form. Caps the amount at the remaining balance, and if the
+/// payment brings the balance to zero, auto-flips the sale's status to
+/// 'completed' in the same transaction.
+pub async fn add_payment(
+    pool: &DbPool,
+    sale_id: &str,
+    amount_cents: i64,
+    actor_id: &str,
+) -> Result<OrderDetail, AddPaymentError> {
+    if amount_cents <= 0 {
+        return Err(AddPaymentError::InvalidAmount);
+    }
+
+    let mut tx = pool.begin().await?;
+
+    let row: Option<(String, i64, String)> =
+        sqlx::query_as("SELECT status, total_cents, store_id FROM sales WHERE id = ?")
+            .bind(sale_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+
+    let Some((status, total_cents, store_id)) = row else {
+        return Err(AddPaymentError::NotFound);
+    };
+    if status == "voided" {
+        return Err(AddPaymentError::Voided);
+    }
+
+    let paid: i64 =
+        sqlx::query_scalar("SELECT COALESCE(SUM(amount_cents), 0) FROM payments WHERE sale_id = ?")
+            .bind(sale_id)
+            .fetch_one(&mut *tx)
+            .await?;
+    let remaining = total_cents - paid;
+
+    if remaining <= 0 {
+        return Err(AddPaymentError::AlreadyPaid);
+    }
+    if amount_cents > remaining {
+        return Err(AddPaymentError::ExceedsRemaining {
+            remaining_cents: remaining,
+        });
+    }
+
+    crate::db::repositories::sales::insert_payment(
+        &mut tx,
+        sale_id,
+        crate::db::repositories::sales::NewPayment {
+            method: "cash",
+            amount_cents,
+        },
+    )
+    .await?;
+
+    let new_remaining = remaining - amount_cents;
+    if new_remaining <= 0 && status == "incomplete" {
+        sqlx::query("UPDATE sales SET status = 'completed' WHERE id = ?")
+            .bind(sale_id)
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    crate::db::repositories::audit::record(
+        &mut tx,
+        &store_id,
+        None,
+        Some(actor_id),
+        "sale.payment_added",
+        "sale",
+        sale_id,
+        Some(&serde_json::json!({ "amount_cents": amount_cents, "remaining_cents": new_remaining })),
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(find_detail(pool, sale_id)
         .await?
         .expect("sale exists — just updated it"))
 }

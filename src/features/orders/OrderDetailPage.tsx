@@ -11,7 +11,13 @@ import { formatOrderNumber } from "../checkout/orderNumber";
 import { InvoiceModal } from "../checkout/InvoiceModal";
 import { invoiceDataFromOrderDetail } from "../checkout/invoiceData";
 import { useDefaultStore } from "../catalog/hooks";
-import { useOrderDetail, useRefundOrder, useUpdateSaleLine } from "./hooks";
+import {
+  useOrderDetail,
+  useRefundOrder,
+  useUpdateSaleLine,
+  useToggleOrderStatus,
+  useAddOrderPayment,
+} from "./hooks";
 import { useT } from "../../i18n/useT";
 
 function centsToEditString(cents: number): string {
@@ -84,9 +90,13 @@ export function OrderDetailPage() {
   const detailQuery = useOrderDetail(saleId);
   const refundOrder = useRefundOrder();
   const updateSaleLine = useUpdateSaleLine(saleId);
+  const toggleStatus = useToggleOrderStatus(saleId);
+  const addPayment = useAddOrderPayment(saleId);
   const storeQuery = useDefaultStore();
   const [showConfirm, setShowConfirm] = useState(false);
   const [showInvoice, setShowInvoice] = useState(false);
+  const [showPayment, setShowPayment] = useState(false);
+  const [paymentAmount, setPaymentAmount] = useState("");
   const detail = detailQuery.data;
 
   // Snapshot each line's starting qty/price the first time this sale's detail
@@ -128,7 +138,9 @@ export function OrderDetailPage() {
 
   const { sale, lines, payments } = detail;
   const paid = payments.reduce((sum, p) => sum + p.amount_cents, 0);
+  const remaining = Math.max(sale.total_cents - paid, 0);
   const isVoided = sale.status === "voided";
+  const isIncomplete = sale.status === "incomplete";
 
   return (
     <div className="grid grid-cols-1 gap-4 p-6 lg:grid-cols-[1fr_320px]">
@@ -207,7 +219,28 @@ export function OrderDetailPage() {
               <dt className="text-slate-500">{t("orders.detail.paid")}</dt>
               <dd className="font-bold text-slate-900">{formatMoney(paid)}</dd>
             </div>
+            {isIncomplete && (
+              <div className="flex justify-between">
+                <dt className="text-slate-500">{t("orders.detail.remaining")}</dt>
+                <dd className="font-bold text-amber-700">{formatMoney(remaining)}</dd>
+              </div>
+            )}
           </dl>
+          {payments.length > 0 && (
+            <div className="mt-4 border-t border-slate-100 pt-3">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                {t("orders.detail.paymentHistory")}
+              </h3>
+              <ul className="space-y-1 text-sm">
+                {payments.map((p) => (
+                  <li key={p.id} className="flex justify-between">
+                    <span className="text-slate-500">{formatDateTime(p.created_at)}</span>
+                    <span className="font-medium text-slate-900">{formatMoney(p.amount_cents)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <button
             onClick={() => setShowInvoice(true)}
             className="mt-4 w-full rounded-lg bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-100"
@@ -219,10 +252,32 @@ export function OrderDetailPage() {
         <PageCard>
           <h2 className="mb-3 text-base font-semibold text-slate-900">{t("orders.detail.actions")}</h2>
           <button
+            onClick={() => toggleStatus.mutate(sale.id)}
+            disabled={isVoided || toggleStatus.isPending}
+            className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {isIncomplete ? t("orders.detail.markCompleted") : t("orders.detail.markIncomplete")}
+          </button>
+          {toggleStatus.isError && (
+            <p className="mt-2 text-sm text-red-600">{(toggleStatus.error as Error).message}</p>
+          )}
+          {isIncomplete && remaining > 0 && (
+            <button
+              onClick={() => {
+                setPaymentAmount(centsToEditString(remaining));
+                setShowPayment(true);
+              }}
+              disabled={addPayment.isPending}
+              className="mt-2 w-full rounded-lg bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {t("orders.detail.payment")}
+            </button>
+          )}
+          <button
             onClick={() => setShowConfirm(true)}
             disabled={isVoided || refundOrder.isPending}
             title={isVoided ? t("orders.detail.alreadyRefunded") : undefined}
-            className="w-full rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+            className="mt-2 w-full rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
           >
             {isVoided ? t("orders.detail.refunded") : t("orders.detail.refundOrder")}
           </button>
@@ -255,6 +310,53 @@ export function OrderDetailPage() {
                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50"
               >
                 {refundOrder.isPending ? t("orders.detail.refunding") : t("orders.detail.yesRefund")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showPayment && (
+        <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm rounded-lg bg-white p-5 shadow-lg">
+            <h3 className="text-base font-semibold text-slate-900">{t("orders.detail.addPayment")}</h3>
+            <p className="mt-2 text-sm text-slate-500">
+              {t("orders.detail.remainingHint", { amount: formatMoney(remaining) })}
+            </p>
+            <label className="mt-4 block text-sm font-medium text-slate-700">
+              {t("orders.detail.paymentAmount")}
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                max={(remaining / 100).toFixed(2)}
+                value={paymentAmount}
+                onChange={(e) => setPaymentAmount(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                autoFocus
+              />
+            </label>
+            {addPayment.isError && (
+              <p className="mt-2 text-sm text-red-600">{(addPayment.error as Error).message}</p>
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setShowPayment(false)}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
+              >
+                {t("orders.detail.no")}
+              </button>
+              <button
+                onClick={async () => {
+                  const cents = parsePriceInput(paymentAmount);
+                  if (cents === null || cents <= 0 || cents > remaining) return;
+                  await addPayment.mutateAsync(cents);
+                  setShowPayment(false);
+                }}
+                disabled={addPayment.isPending}
+                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+              >
+                {addPayment.isPending ? t("orders.detail.recording") : t("orders.detail.addPayment")}
               </button>
             </div>
           </div>

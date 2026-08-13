@@ -5,6 +5,7 @@ const TONE_CLASSES: Record<string, string> = {
   ok: "bg-emerald-50 text-emerald-700",
   draft: "bg-slate-100 text-slate-600",
   low: "bg-amber-50 text-amber-700",
+  incomplete: "bg-amber-50 text-amber-700",
   out: "bg-red-50 text-red-700",
   voided: "bg-red-50 text-red-700",
   cancelled: "bg-red-50 text-red-700",

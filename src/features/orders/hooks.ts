@@ -39,3 +39,25 @@ export function useUpdateSaleLine(saleId: string | undefined) {
     },
   });
 }
+
+export function useToggleOrderStatus(saleId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => ordersApi.toggleStatus(id),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(["orderDetail", saleId], detail);
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+}
+
+export function useAddOrderPayment(saleId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (amountCents: number) => ordersApi.addPayment(saleId as string, amountCents),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(["orderDetail", saleId], detail);
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+}

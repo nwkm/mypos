@@ -543,6 +543,31 @@ async updateSaleLine(saleLineId: string, qty: number | null, unitPriceCents: num
 }
 },
 /**
+ * Manually toggles a sale between 'completed' and 'incomplete' from the
+ * Order Detail page. Gated on `refund.create`, the same permission that
+ * lets a manager/admin refund or correct a sale.
+ */
+async toggleOrderStatus(saleId: string) : Promise<Result<OrderDetail, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("toggle_order_status", { saleId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Records a down payment against an existing order from the Order Detail
+ * page. Gated on `refund.create`.
+ */
+async addOrderPayment(saleId: string, amountCents: number) : Promise<Result<OrderDetail, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("add_order_payment", { saleId, amountCents }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * The Reports page in one call: sales/profit/orders/AOV, payment method
  * breakdown, top products, and a day-by-day table, over the trailing
  * `range_days` (defaults to 30 when omitted).
