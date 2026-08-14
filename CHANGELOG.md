@@ -4,6 +4,19 @@
 
 ### Added
 
+#### Role-Based Permissions & Admin Configuration
+- **Feature**: Three real permission tiers. Cashiers get a narrowed, mostly read-only experience (Terminal + shift/cash, view-only Orders/Products/Inventory). Managers get full parity with what was previously admin-only (product/category management, employee management, on top of everything they already had). Admins additionally get a new **Configuration** page.
+- **Route guard**: A new `useRequirePermission` hook redirects to `/` when a role lacks a page's permission — previously only the sidebar hid links, so a cashier could still reach any page's URL directly.
+- **Read-only enforcement**: Products, Orders, and Inventory stay reachable by every role (no redirect), but their mutating UI (New Product, Edit, refund/status/payment actions, receive/adjust stock) is hidden per-page based on the session's permissions, rather than maintaining separate read-only routes.
+- **Configuration page**: 7 store-wide show/hide toggles across 3 sections — Products (tax rate, description, active column), Terminal (card payment, tax), Customers (loyalty, email). Backed by the previously-unused `settings` table; a setting an admin changes applies to every user at the store immediately.
+- **Backend**: `roles.rs` permission constants updated (manager gains `catalog.manage`/`users.manage`; new `config.manage` is admin-only); new `settings` repository + commands (`list_store_settings` open to any session, `update_store_setting` admin-gated).
+- See `docs/rbac-permissions-architecture.md` and `docs/rbac-permissions-guide.md` for details.
+
+#### Barcode Printing
+- **Feature**: A "Print barcode" button on the product form generates an EAN-13 label PDF and opens it in the OS's default PDF viewer, whose print command actually lists installed printers — `window.print()` doesn't wire up to a native print dialog in Tauri's webview, so it previously did nothing for both this button and the checkout invoice's existing Print button (now fixed the same way).
+- **Backend**: New `save_temp_pdf` command writes a generated PDF to the app cache dir; the frontend hands the path to the opener plugin (`opener:allow-open-path`, scoped to that cache directory).
+- **Admin scripts**: `cargo run --bin backfill_barcodes` assigns a unique EAN-13 to every product missing one; `cargo run --bin fix_barcode_checksums` corrects existing barcodes whose check digit was invalid (shape-valid but would fail a real scanner).
+
 #### Order Status & Down Payments
 - **Feature**: Orders can now be partially paid instead of requiring full tender. `sales.status` gained a third value, `incomplete`, alongside `completed`/`voided`.
 - **Checkout (terminal)**: The tender screen now has a Full Payment / Down Payment toggle. Down Payment mode shows a single cash field pre-filled with the total, editable down to any amount from $0.01 up to the total. A down payment under the total creates the sale as `incomplete`; a down payment covering the total creates it `completed` directly, same as normal checkout.
