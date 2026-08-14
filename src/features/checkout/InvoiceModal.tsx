@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { InvoiceData } from "./invoiceData";
 import { formatInvoiceNumber, formatOrderNumber } from "./orderNumber";
 import { generateInvoicePdf } from "./generateInvoicePdf";
+import { printPdf } from "../../lib/printPdf";
 import { useT } from "../../i18n/useT";
 
 function formatCents(cents: number): string {
@@ -125,6 +126,16 @@ export function InvoiceModal({
     doc.save(`Invoice-${invoiceNumber}.pdf`);
   }
 
+  async function handlePrint() {
+    try {
+      const doc = generateInvoicePdf(data, storeName);
+      await printPdf(doc, `Invoice-${invoiceNumber}.pdf`);
+    } catch {
+      setShareMessage(t("checkout.invoice.unableToPrint"));
+      setTimeout(() => setShareMessage(null), 2500);
+    }
+  }
+
   async function handleShare() {
     const summary = `${storeName ?? t("sidebar.appName")} — Invoice ${invoiceNumber}\nTotal: ${formatCents(
       data.totalCents,
@@ -152,7 +163,7 @@ export function InvoiceModal({
         <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
           <div className="flex items-center gap-2">
             <ToolbarButton icon={<DownloadIcon />} label={t("checkout.invoice.download")} onClick={handleDownload} />
-            <ToolbarButton icon={<PrintIcon />} label={t("checkout.invoice.print")} onClick={() => window.print()} />
+            <ToolbarButton icon={<PrintIcon />} label={t("checkout.invoice.print")} onClick={handlePrint} />
             <ToolbarButton icon={<ShareIcon />} label={t("checkout.invoice.share")} onClick={handleShare} />
             <ToolbarButton
               icon={<EditIcon />}
@@ -175,7 +186,7 @@ export function InvoiceModal({
           </p>
         )}
 
-        <div className="invoice-printable overflow-y-auto">
+        <div className="overflow-y-auto">
           <div className="flex items-center justify-between bg-blue-600 px-8 py-6 text-white">
             <div>
               <h2 className="text-xl font-bold">{storeName ?? t("sidebar.appName")}</h2>

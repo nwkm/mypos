@@ -39,3 +39,25 @@ pub async fn save_product_image(
 
     Ok(format!("product_images/{stored_name}"))
 }
+
+/// Writes a generated PDF (invoice, barcode label, ...) to a scratch
+/// directory and returns its absolute path, so the frontend can hand it to
+/// the opener plugin: `window.print()` isn't wired up to a native print
+/// dialog in Tauri's webview, so printing goes through "open the PDF in the
+/// OS's default viewer" instead, which has its own working print command.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_temp_pdf(app: AppHandle, filename: String, bytes: Vec<u8>) -> Result<String, String> {
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| e.to_string())?
+        .join("print");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+
+    let safe_name = filename.replace(['/', '\\'], "_");
+    let path = dir.join(safe_name);
+    std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
+
+    Ok(path.to_string_lossy().to_string())
+}

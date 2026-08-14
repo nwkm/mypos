@@ -606,6 +606,21 @@ async saveProductImage(filename: string, bytes: number[]) : Promise<Result<strin
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Writes a generated PDF (invoice, barcode label, ...) to a scratch
+ * directory and returns its absolute path, so the frontend can hand it to
+ * the opener plugin: `window.print()` isn't wired up to a native print
+ * dialog in Tauri's webview, so printing goes through "open the PDF in the
+ * OS's default viewer" instead, which has its own working print command.
+ */
+async saveTempPdf(filename: string, bytes: number[]) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_temp_pdf", { filename, bytes }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
