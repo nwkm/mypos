@@ -17,6 +17,8 @@ export function CurrentSalePanel({
   customers,
   customerId,
   onCustomerChange,
+  showTax = true,
+  showCard = true,
 }: {
   lines: CartLineItem[];
   setQty: (variantId: string, qty: number) => void;
@@ -27,6 +29,8 @@ export function CurrentSalePanel({
   customers?: CustomerWithStats[];
   customerId?: string | null;
   onCustomerChange?: (customerId: string | null) => void;
+  showTax?: boolean;
+  showCard?: boolean;
 }) {
   const t = useT();
   return (
@@ -115,16 +119,18 @@ export function CurrentSalePanel({
           <span>{t("checkout.panel.subtotal")}</span>
           <span>{quote ? formatCents(quote.subtotal_cents) : "—"}</span>
         </div>
-        <div className="mt-1 flex justify-between text-sm text-slate-500">
-          <span>{t("checkout.panel.tax")}</span>
-          <span>{quote ? formatCents(quote.tax_cents) : "—"}</span>
-        </div>
+        {showTax && (
+          <div className="mt-1 flex justify-between text-sm text-slate-500">
+            <span>{t("checkout.panel.tax")}</span>
+            <span>{quote ? formatCents(quote.tax_cents) : "—"}</span>
+          </div>
+        )}
         <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
           <span>{t("checkout.panel.total")}</span>
           <span>{quote ? formatCents(quote.total_cents) : "—"}</span>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className={`mt-3 grid gap-2 ${showCard ? "grid-cols-2" : "grid-cols-1"}`}>
           <button
             onClick={onOpenTender}
             disabled={!quote}
@@ -132,13 +138,15 @@ export function CurrentSalePanel({
           >
             {t("checkout.panel.cash")}
           </button>
-          <button
-            onClick={onOpenTender}
-            disabled={!quote}
-            className="rounded bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
-          >
-            {t("checkout.panel.card")}
-          </button>
+          {showCard && (
+            <button
+              onClick={onOpenTender}
+              disabled={!quote}
+              className="rounded bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+            >
+              {t("checkout.panel.card")}
+            </button>
+          )}
         </div>
       </div>
     </aside>

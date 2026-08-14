@@ -32,6 +32,8 @@ pub const MANAGER_PERMISSIONS: &[&str] = &[
     "reports.view",
     "inventory.adjust",
     "shift.manage",
+    "catalog.manage",
+    "users.manage",
     "customers.manage",
     "purchasing.manage",
 ];
@@ -49,6 +51,7 @@ pub const ADMIN_PERMISSIONS: &[&str] = &[
     "users.manage",
     "customers.manage",
     "purchasing.manage",
+    "config.manage",
 ];
 
 pub async fn get_or_create(

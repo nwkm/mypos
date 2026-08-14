@@ -12,6 +12,7 @@ import { purchases } from "../dictionaries/purchases";
 import { suppliers } from "../dictionaries/suppliers";
 import { reports } from "../dictionaries/reports";
 import { analytics } from "../dictionaries/analytics";
+import { settings } from "../dictionaries/settings";
 
 export const km = {
   ...common.km,
@@ -28,4 +29,5 @@ export const km = {
   ...suppliers.km,
   ...reports.km,
   ...analytics.km,
+  ...settings.km,
 };

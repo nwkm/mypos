@@ -621,6 +621,22 @@ async saveTempPdf(filename: string, bytes: number[]) : Promise<Result<string, st
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async listStoreSettings(storeId: string) : Promise<Result<StoreSetting[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_store_settings", { storeId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async updateStoreSetting(storeId: string, key: string, value: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_store_setting", { storeId, key, value }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -736,6 +752,11 @@ export type Shift = { id: string; store_id: string; terminal_id: string; opened_
 export type StockLevel = { variant_id: string; product_name: string; sku: string; category_name: string | null; qty_on_hand: number; low_stock_threshold: number; cost_cents: number; updated_at: number }
 export type StockMovement = { id: string; store_id: string; variant_id: string; qty_delta: number; reason: string; reference_id: string | null; created_at: number; created_by: string | null }
 export type Store = { id: string; name: string; timezone: string; updated_at: number; version: number; deleted: boolean }
+/**
+ * A single store-wide config toggle (e.g. `product.show_tax_rate` ->
+ * `"true"`/`"false"`). Applies to every user of the store, not per-account.
+ */
+export type StoreSetting = { key: string; value: string }
 export type Supplier = { id: string; store_id: string; name: string; contact_name: string | null; phone: string | null; email: string | null; address: string | null; updated_at: number; version: number; deleted: boolean }
 /**
  * A supplier alongside how many active products source from it.

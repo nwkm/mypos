@@ -7,6 +7,7 @@ pub mod media;
 pub mod orders;
 pub mod purchases;
 pub mod reports;
+pub mod settings;
 pub mod shifts;
 pub mod suppliers;
 pub mod system;

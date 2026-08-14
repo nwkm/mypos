@@ -8,6 +8,7 @@ import { useCatalogBrowse, useDefaultStore, useProductSearch } from "../catalog/
 import { catalogApi } from "../catalog/api";
 import { useCartStore, type CartLineItem } from "../../stores/cartStore";
 import { useAuthStore } from "../../stores/authStore";
+import { useStoreConfig } from "../settings/hooks";
 import { usePageHeader } from "../../stores/pageHeaderStore";
 import { useCustomers } from "../customers/hooks";
 import { useOpenShift } from "../shifts/hooks";
@@ -25,6 +26,7 @@ export function RegisterPage() {
   const t = useT();
   usePageHeader(t("checkout.register.title"));
   const session = useAuthStore((s) => s.session);
+  const config = useStoreConfig();
   const [query, setQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -146,6 +148,8 @@ export function RegisterPage() {
           customers={customersQuery.data}
           customerId={customerId}
           onCustomerChange={setCustomerId}
+          showTax={config.terminalShowTax}
+          showCard={config.terminalShowCardPayment}
         />
       </div>
 
@@ -156,6 +160,7 @@ export function RegisterPage() {
           error={checkout.isError ? (checkout.error as Error).message : null}
           onConfirm={handleTenderConfirm}
           onClose={() => setShowTender(false)}
+          showCard={config.terminalShowCardPayment}
         />
       )}
 

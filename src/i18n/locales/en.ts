@@ -12,6 +12,7 @@ import { purchases } from "../dictionaries/purchases";
 import { suppliers } from "../dictionaries/suppliers";
 import { reports } from "../dictionaries/reports";
 import { analytics } from "../dictionaries/analytics";
+import { settings } from "../dictionaries/settings";
 
 export const en = {
   ...common.en,
@@ -28,4 +29,5 @@ export const en = {
   ...suppliers.en,
   ...reports.en,
   ...analytics.en,
+  ...settings.en,
 };

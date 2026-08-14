@@ -1,0 +1,49 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuthStore } from "../../stores/authStore";
+import { settingsApi } from "./api";
+
+export function useStoreSettings(storeId: string | undefined) {
+  return useQuery({
+    queryKey: ["storeSettings", storeId],
+    queryFn: () => settingsApi.list(storeId as string),
+    enabled: !!storeId,
+  });
+}
+
+export function useUpdateStoreSetting(storeId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { key: string; value: string }) =>
+      settingsApi.update(storeId as string, input.key, input.value),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["storeSettings", storeId] }),
+  });
+}
+
+export interface StoreConfig {
+  productShowTaxRate: boolean;
+  productShowDescription: boolean;
+  productShowActiveColumn: boolean;
+  terminalShowCardPayment: boolean;
+  terminalShowTax: boolean;
+  customersShowLoyalty: boolean;
+  customersShowEmail: boolean;
+}
+
+/** Absence of a key means "shown" — existing stores behave exactly as
+ * before this feature existed until an admin explicitly hides something. */
+export function useStoreConfig(): StoreConfig {
+  const session = useAuthStore((s) => s.session);
+  const settingsQuery = useStoreSettings(session?.store_id);
+  const values = new Map((settingsQuery.data ?? []).map((s) => [s.key, s.value]));
+  const shown = (key: string) => values.get(key) !== "false";
+
+  return {
+    productShowTaxRate: shown("product.show_tax_rate"),
+    productShowDescription: shown("product.show_description"),
+    productShowActiveColumn: shown("product.show_active_column"),
+    terminalShowCardPayment: shown("terminal.show_card_payment"),
+    terminalShowTax: shown("terminal.show_tax"),
+    customersShowLoyalty: shown("customers.show_loyalty"),
+    customersShowEmail: shown("customers.show_email"),
+  };
+}

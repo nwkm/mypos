@@ -7,6 +7,7 @@ export const nav = defineDict({
     "nav.group.purchasing": "ការទិញ",
     "nav.group.people": "មនុស្ស",
     "nav.group.insights": "ការវិភាគ",
+    "nav.group.admin": "រដ្ឋបាល",
     "nav.terminal": "កន្លែងលក់",
     "nav.orders": "បញ្ជាទិញ",
     "nav.products": "ផលិតផល",
@@ -18,6 +19,7 @@ export const nav = defineDict({
     "nav.employees": "បុគ្គលិក",
     "nav.reports": "របាយការណ៍",
     "nav.analytics": "វិភាគទិន្នន័យ",
+    "nav.configuration": "ការកំណត់",
   },
   en: {
     "nav.group.main": "Main",
@@ -25,6 +27,7 @@ export const nav = defineDict({
     "nav.group.purchasing": "Purchasing",
     "nav.group.people": "People",
     "nav.group.insights": "Insights",
+    "nav.group.admin": "Admin",
     "nav.terminal": "Terminal",
     "nav.orders": "Orders",
     "nav.products": "Products",
@@ -36,5 +39,6 @@ export const nav = defineDict({
     "nav.employees": "Employees",
     "nav.reports": "Reports",
     "nav.analytics": "Analytics",
+    "nav.configuration": "Configuration",
   },
 });

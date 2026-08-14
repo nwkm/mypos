@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useAuthStore } from "../../stores/authStore";
+import { useRequirePermission } from "../auth/useRequirePermission";
 import { usePageHeader } from "../../stores/pageHeaderStore";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { PageCard } from "../../components/ui/PageCard";
@@ -10,12 +11,15 @@ import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { formatMoney } from "../../lib/format";
 import { exportCsv } from "../../lib/exportCsv";
 import { useCustomers, useDeleteCustomer } from "./hooks";
+import { useStoreConfig } from "../settings/hooks";
 import type { CustomerWithStats } from "../../lib/ipc/bindings";
 import { useT } from "../../i18n/useT";
 
 export function CustomersPage() {
   const t = useT();
   const session = useAuthStore((s) => s.session);
+  const allowed = useRequirePermission("customers.manage");
+  const config = useStoreConfig();
   const [query, setQuery] = useState("");
   const [pendingDelete, setPendingDelete] = useState<CustomerWithStats | null>(null);
   const debouncedQuery = useDebouncedValue(query, 200);
@@ -32,16 +36,16 @@ export function CustomersPage() {
             [
               t("customers.page.csvName"),
               t("customers.page.csvPhone"),
-              t("customers.page.csvEmail"),
-              t("customers.page.csvLoyalty"),
+              ...(config.customersShowEmail ? [t("customers.page.csvEmail")] : []),
+              ...(config.customersShowLoyalty ? [t("customers.page.csvLoyalty")] : []),
               t("customers.page.csvOrders"),
               t("customers.page.csvSpent"),
             ],
             (customersQuery.data ?? []).map((c) => [
               c.name,
               c.phone ?? "",
-              c.email ?? "",
-              c.loyalty_points,
+              ...(config.customersShowEmail ? [c.email ?? ""] : []),
+              ...(config.customersShowLoyalty ? [c.loyalty_points] : []),
               c.order_count,
               (c.total_spent_cents / 100).toFixed(2),
             ]),
@@ -60,7 +64,7 @@ export function CustomersPage() {
     </div>,
   );
 
-  if (!session) return null;
+  if (!session || !allowed) return null;
 
   return (
     <div className="p-6">
@@ -76,24 +80,30 @@ export function CustomersPage() {
           columns={[
             { header: t("common.name"), render: (c) => <span className="font-semibold text-slate-900">{c.name}</span> },
             { header: t("common.phone"), render: (c) => c.phone ?? "—" },
-            { header: t("common.email"), render: (c) => c.email ?? "—" },
-            {
-              header: t("customers.page.colLoyalty"),
-              render: (c) => (
-                <span className="rounded-full bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700">
-                  {t("customers.page.loyaltyPts", { points: c.loyalty_points })}
-                </span>
-              ),
-            },
-            { header: t("customers.page.colOrders"), align: "right", render: (c) => c.order_count },
+            ...(config.customersShowEmail
+              ? [{ header: t("common.email"), render: (c: CustomerWithStats) => c.email ?? "—" }]
+              : []),
+            ...(config.customersShowLoyalty
+              ? [
+                  {
+                    header: t("customers.page.colLoyalty"),
+                    render: (c: CustomerWithStats) => (
+                      <span className="rounded-full bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700">
+                        {t("customers.page.loyaltyPts", { points: c.loyalty_points })}
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
+            { header: t("customers.page.colOrders"), align: "right" as const, render: (c) => c.order_count },
             {
               header: t("customers.page.colSpent"),
-              align: "right",
+              align: "right" as const,
               render: (c) => <span className="font-bold">{formatMoney(c.total_spent_cents)}</span>,
             },
             {
               header: t("common.actions"),
-              align: "right",
+              align: "right" as const,
               render: (c) => (
                 <div className="flex items-center justify-end gap-2">
                   <Link

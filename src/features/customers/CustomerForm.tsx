@@ -3,11 +3,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { FormField, inputClassName, textareaClassName } from "../../components/ui/FormField";
 import { formatKhPhoneInput, isValidKhPhone } from "../../lib/phone";
 import { useCreateCustomer, useCustomer, useUpdateCustomer } from "./hooks";
+import { useStoreConfig } from "../settings/hooks";
 import { useT } from "../../i18n/useT";
 
 export function CustomerForm({ storeId, customerId }: { storeId: string; customerId?: string }) {
   const t = useT();
   const navigate = useNavigate();
+  const config = useStoreConfig();
   const isEdit = !!customerId;
 
   const createCustomer = useCreateCustomer(storeId);
@@ -84,9 +86,11 @@ export function CustomerForm({ storeId, customerId }: { storeId: string; custome
         />
         {phoneError && <span className="text-xs text-red-600">{phoneError}</span>}
       </FormField>
-      <FormField label={t("common.email")}>
-        <input value={email} onChange={(e) => setEmail(e.target.value)} className={inputClassName} />
-      </FormField>
+      {config.customersShowEmail && (
+        <FormField label={t("common.email")}>
+          <input value={email} onChange={(e) => setEmail(e.target.value)} className={inputClassName} />
+        </FormField>
+      )}
       <FormField label={t("customers.form.notes")} className="sm:col-span-2">
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className={textareaClassName} />
       </FormField>

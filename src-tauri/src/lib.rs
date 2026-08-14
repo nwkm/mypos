@@ -87,6 +87,8 @@ pub fn run() {
         commands::reports::analytics_report,
         commands::media::save_product_image,
         commands::media::save_temp_pdf,
+        commands::settings::list_store_settings,
+        commands::settings::update_store_setting,
     ]);
 
     #[cfg(debug_assertions)]

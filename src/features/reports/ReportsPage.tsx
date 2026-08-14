@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuthStore } from "../../stores/authStore";
+import { useRequirePermission } from "../auth/useRequirePermission";
 import { usePageHeader } from "../../stores/pageHeaderStore";
 import { PageCard } from "../../components/ui/PageCard";
 import { StatCard } from "../../components/ui/StatCard";
@@ -12,11 +13,12 @@ import { useT, type TKey } from "../../i18n/useT";
 export function ReportsPage() {
   const t = useT();
   const session = useAuthStore((s) => s.session);
+  const allowed = useRequirePermission("reports.view");
   const [range, setRange] = useState<ReportRange>("month");
   usePageHeader(t("reports.page.title"), <RangeFilter value={range} onChange={setRange} />);
   const reportQuery = useSalesReport(session?.store_id, RANGE_DAYS[range]);
 
-  if (!session) return null;
+  if (!session || !allowed) return null;
 
   const report = reportQuery.data;
   const summary = report?.summary;

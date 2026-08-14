@@ -50,6 +50,14 @@ pub struct Role {
     pub permissions: Vec<String>,
 }
 
+/// A single store-wide config toggle (e.g. `product.show_tax_rate` ->
+/// `"true"`/`"false"`). Applies to every user of the store, not per-account.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, FromRow)]
+pub struct StoreSetting {
+    pub key: String,
+    pub value: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Type, FromRow)]
 pub struct Category {
     pub id: String,

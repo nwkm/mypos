@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useRequirePermission } from "./useRequirePermission";
 import { usePageHeader } from "../../stores/pageHeaderStore";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { PageCard } from "../../components/ui/PageCard";
@@ -13,6 +14,7 @@ import { useT } from "../../i18n/useT";
 
 export function EmployeesPage() {
   const t = useT();
+  const allowed = useRequirePermission("users.manage");
   const [query, setQuery] = useState("");
   const [roleId, setRoleId] = useState("");
   const debouncedQuery = useDebouncedValue(query, 200);
@@ -70,6 +72,8 @@ export function EmployeesPage() {
       (u.email ?? "").toLowerCase().includes(q)
     );
   });
+
+  if (!allowed) return null;
 
   return (
     <div className="p-6">

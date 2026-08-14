@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppAnalyticsRouteImport } from './routes/_app.analytics'
 import { Route as AppCategoriesRouteImport } from './routes/_app.categories'
+import { Route as AppConfigurationRouteImport } from './routes/_app.configuration'
 import { Route as AppInventoryRouteImport } from './routes/_app.inventory'
 import { Route as AppPurchasesRouteImport } from './routes/_app.purchases'
 import { Route as AppReportsRouteImport } from './routes/_app.reports'
@@ -52,6 +53,11 @@ const AppAnalyticsRoute = AppAnalyticsRouteImport.update({
 const AppCategoriesRoute = AppCategoriesRouteImport.update({
   id: '/categories',
   path: '/categories',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppConfigurationRoute = AppConfigurationRouteImport.update({
+  id: '/configuration',
+  path: '/configuration',
   getParentRoute: () => AppRoute,
 } as any)
 const AppInventoryRoute = AppInventoryRouteImport.update({
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/analytics': typeof AppAnalyticsRoute
   '/categories': typeof AppCategoriesRoute
+  '/configuration': typeof AppConfigurationRoute
   '/inventory': typeof AppInventoryRoute
   '/purchases': typeof AppPurchasesRoute
   '/reports': typeof AppReportsRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/analytics': typeof AppAnalyticsRoute
   '/categories': typeof AppCategoriesRoute
+  '/configuration': typeof AppConfigurationRoute
   '/inventory': typeof AppInventoryRoute
   '/purchases': typeof AppPurchasesRoute
   '/reports': typeof AppReportsRoute
@@ -180,6 +188,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_app/analytics': typeof AppAnalyticsRoute
   '/_app/categories': typeof AppCategoriesRoute
+  '/_app/configuration': typeof AppConfigurationRoute
   '/_app/inventory': typeof AppInventoryRoute
   '/_app/purchases': typeof AppPurchasesRoute
   '/_app/reports': typeof AppReportsRoute
@@ -204,6 +213,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/analytics'
     | '/categories'
+    | '/configuration'
     | '/inventory'
     | '/purchases'
     | '/reports'
@@ -224,6 +234,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/analytics'
     | '/categories'
+    | '/configuration'
     | '/inventory'
     | '/purchases'
     | '/reports'
@@ -246,6 +257,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/_app/analytics'
     | '/_app/categories'
+    | '/_app/configuration'
     | '/_app/inventory'
     | '/_app/purchases'
     | '/_app/reports'
@@ -304,6 +316,13 @@ declare module '@tanstack/react-router' {
       path: '/categories'
       fullPath: '/categories'
       preLoaderRoute: typeof AppCategoriesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/configuration': {
+      id: '/_app/configuration'
+      path: '/configuration'
+      fullPath: '/configuration'
+      preLoaderRoute: typeof AppConfigurationRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/inventory': {
@@ -417,6 +436,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAnalyticsRoute: typeof AppAnalyticsRoute
   AppCategoriesRoute: typeof AppCategoriesRoute
+  AppConfigurationRoute: typeof AppConfigurationRoute
   AppInventoryRoute: typeof AppInventoryRoute
   AppPurchasesRoute: typeof AppPurchasesRoute
   AppReportsRoute: typeof AppReportsRoute
@@ -438,6 +458,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAnalyticsRoute: AppAnalyticsRoute,
   AppCategoriesRoute: AppCategoriesRoute,
+  AppConfigurationRoute: AppConfigurationRoute,
   AppInventoryRoute: AppInventoryRoute,
   AppPurchasesRoute: AppPurchasesRoute,
   AppReportsRoute: AppReportsRoute,

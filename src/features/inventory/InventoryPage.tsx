@@ -25,6 +25,7 @@ export function InventoryPage() {
 
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const canAdjust = session?.role.permissions.includes("inventory.adjust") ?? false;
   const [expandedVariantId, setExpandedVariantId] = useState<string | null>(null);
   const [pendingFocusVariantId, setPendingFocusVariantId] = useState<string | null>(null);
   const { toast, show: showToast } = useScanToast();
@@ -112,6 +113,7 @@ export function InventoryPage() {
                       key={level.variant_id}
                       level={level}
                       storeId={session.store_id}
+                      canAdjust={canAdjust}
                       expanded={level.variant_id === expandedVariantId}
                       onToggleExpanded={() =>
                         setExpandedVariantId((v) => (v === level.variant_id ? null : level.variant_id))
@@ -142,6 +144,7 @@ export function InventoryPage() {
 function InventoryRow({
   level,
   storeId,
+  canAdjust,
   expanded,
   onToggleExpanded,
   autoFocusReceive,
@@ -149,6 +152,7 @@ function InventoryRow({
 }: {
   level: StockLevel;
   storeId: string;
+  canAdjust: boolean;
   expanded: boolean;
   onToggleExpanded: () => void;
   autoFocusReceive: boolean;
@@ -211,12 +215,14 @@ function InventoryRow({
           />
         </td>
         <td className="px-3 py-3 last:pr-1">
-          <button onClick={onToggleExpanded} className="font-medium text-blue-600 hover:underline">
-            {t("inventory.page.adjust")}
-          </button>
+          {canAdjust && (
+            <button onClick={onToggleExpanded} className="font-medium text-blue-600 hover:underline">
+              {t("inventory.page.adjust")}
+            </button>
+          )}
         </td>
       </tr>
-      {expanded && (
+      {expanded && canAdjust && (
         <tr className="border-t border-slate-100 bg-slate-50">
           <td className="px-3 py-3 first:pl-1" />
           <td className="px-3 py-3" />

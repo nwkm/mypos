@@ -11,6 +11,7 @@ pub mod purchase_orders;
 pub mod reports;
 pub mod roles;
 pub mod sales;
+pub mod settings;
 pub mod shifts;
 pub mod stores;
 pub mod suppliers;

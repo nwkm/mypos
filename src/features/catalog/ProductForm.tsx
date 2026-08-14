@@ -8,11 +8,16 @@ import { FormField, inputClassName, textareaClassName } from "../../components/u
 import { useBarcodeScanner } from "../../hooks/useBarcodeScanner";
 import { ScanToast, useScanToast } from "../../components/ui/ScanToast";
 import { Ean13Barcode } from "./Ean13Barcode";
+import { generateBarcodePdf } from "./generateBarcodePdf";
+import { isValidEan13 } from "../../lib/ean13";
+import { printPdf } from "../../lib/printPdf";
 import { useSuppliers } from "../suppliers/hooks";
 import { useCategories, useCreateProduct, useProductEditDetail, useTaxRates, useUpdateProduct } from "./hooks";
 import { catalogApi } from "./api";
 import { useCostLots } from "../inventory/hooks";
 import { formatDate, formatMoney } from "../../lib/format";
+import { useAuthStore } from "../../stores/authStore";
+import { useStoreConfig } from "../settings/hooks";
 import { useT, type TKey } from "../../i18n/useT";
 
 /** Display-only reference rate for the KHR toggle next to Cost/Price —
@@ -38,6 +43,20 @@ function formatKhr(dollars: number): string {
 
 function formatUsd(dollars: number): string {
   return `$${dollars.toFixed(2)}`;
+}
+
+function PrinterIcon() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" className="h-3.5 w-3.5">
+      <path
+        d="M6 7V3.5A.5.5 0 0 1 6.5 3h7a.5.5 0 0 1 .5.5V7M6 15.5h8a.5.5 0 0 0 .5-.5v-3.5H5.5V15a.5.5 0 0 0 .5.5ZM4 7h12a1.5 1.5 0 0 1 1.5 1.5v3a1 1 0 0 1-1 1h-1.5M4 7a1.5 1.5 0 0 0-1.5 1.5v3a1 1 0 0 0 1 1H5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 function roundCents(dollars: number): number {
@@ -237,6 +256,9 @@ function CostLotsPanel({ variantId }: { variantId: string }) {
 export function ProductForm({ storeId, productId, initialBarcode }: { storeId: string; productId?: string; initialBarcode?: string }) {
   const t = useT();
   const navigate = useNavigate();
+  const session = useAuthStore((s) => s.session);
+  const config = useStoreConfig();
+  const canManage = session?.role.permissions.includes("catalog.manage") ?? false;
   const isEdit = !!productId;
   const categoriesQuery = useCategories(storeId);
   const taxRatesQuery = useTaxRates(storeId);
@@ -369,6 +391,7 @@ export function ProductForm({ storeId, productId, initialBarcode }: { storeId: s
         onSubmit={handleSubmit(onSubmit)}
         className="flex max-h-[calc(100vh-160px)] flex-col gap-4 overflow-y-auto"
       >
+      <fieldset disabled={!canManage} className="contents">
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-[200px_1fr]">
         <div className="flex flex-col items-center gap-2">
           {imagePreviewUrl ? (
@@ -418,6 +441,25 @@ export function ProductForm({ storeId, productId, initialBarcode }: { storeId: s
             <FormField label={t("catalog.form.sku")}>
               <input {...register("sku")} className={inputClassName} />
               {errors.sku && <span className="text-xs text-red-600">{t(errors.sku.message as TKey)}</span>}
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!isValidEan13(barcodeValue)) {
+                    showToast(t("catalog.form.printBarcodeDisabled"), "error");
+                    return;
+                  }
+                  try {
+                    const doc = generateBarcodePdf(barcodeValue, getValues("name") || barcodeValue);
+                    await printPdf(doc, `barcode-${barcodeValue}.pdf`);
+                  } catch {
+                    showToast(t("catalog.form.printBarcodeFailed"), "error");
+                  }
+                }}
+                className="flex items-center gap-1 self-start text-xs font-medium text-blue-600 hover:text-blue-700"
+              >
+                <PrinterIcon />
+                {t("catalog.form.printBarcode")}
+              </button>
             </FormField>
 
             <FormField label={t("catalog.form.barcode")}>
@@ -428,9 +470,11 @@ export function ProductForm({ storeId, productId, initialBarcode }: { storeId: s
             </FormField>
           </div>
 
-          <FormField label={t("catalog.form.description")}>
-            <textarea {...register("description")} rows={2} className={textareaClassName} />
-          </FormField>
+          {config.productShowDescription && (
+            <FormField label={t("catalog.form.description")}>
+              <textarea {...register("description")} rows={2} className={textareaClassName} />
+            </FormField>
+          )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <FormField label={t("catalog.form.category")}>
@@ -455,16 +499,18 @@ export function ProductForm({ storeId, productId, initialBarcode }: { storeId: s
               </select>
             </FormField>
 
-            <FormField label={t("catalog.form.taxRate")}>
-              <select {...register("taxRateId")} className={inputClassName}>
-                <option value="">{t("catalog.form.noTax")}</option>
-                {(taxRatesQuery.data ?? []).map((rate) => (
-                  <option key={rate.id} value={rate.id}>
-                    {rate.name} ({(rate.rate_bps / 100).toFixed(2)}%)
-                  </option>
-                ))}
-              </select>
-            </FormField>
+            {config.productShowTaxRate && (
+              <FormField label={t("catalog.form.taxRate")}>
+                <select {...register("taxRateId")} className={inputClassName}>
+                  <option value="">{t("catalog.form.noTax")}</option>
+                  {(taxRatesQuery.data ?? []).map((rate) => (
+                    <option key={rate.id} value={rate.id}>
+                      {rate.name} ({(rate.rate_bps / 100).toFixed(2)}%)
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            )}
 
             <FormField label={t("catalog.form.currency")}>
               <CurrencyToggle value={currency} onChange={setCurrency} />
@@ -518,15 +564,18 @@ export function ProductForm({ storeId, productId, initialBarcode }: { storeId: s
           {isEdit && editDetail && <CostLotsPanel variantId={editDetail.variant_id} />}
         </div>
       </div>
+      </fieldset>
 
       <div className="flex items-center gap-3">
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
-        >
-          {isSubmitting ? t("common.saving") : isEdit ? t("catalog.form.saveChanges") : t("catalog.form.saveProduct")}
-        </button>
+        {canManage && (
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+          >
+            {isSubmitting ? t("common.saving") : isEdit ? t("catalog.form.saveChanges") : t("catalog.form.saveProduct")}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => window.history.back()}

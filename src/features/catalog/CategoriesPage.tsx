@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuthStore } from "../../stores/authStore";
+import { useRequirePermission } from "../auth/useRequirePermission";
 import { usePageHeader } from "../../stores/pageHeaderStore";
 import { PageCard } from "../../components/ui/PageCard";
 import { FormField, inputClassName, textareaClassName } from "../../components/ui/FormField";
@@ -19,6 +20,7 @@ const EMPTY_FORM: CategoryFormState = { id: null, name: "", icon: "", descriptio
 export function CategoriesPage() {
   const t = useT();
   const session = useAuthStore((s) => s.session);
+  const allowed = useRequirePermission("catalog.manage");
   usePageHeader(t("catalog.categories.title"));
 
   const categoriesQuery = useCategoriesWithCounts(session?.store_id);
@@ -29,7 +31,7 @@ export function CategoriesPage() {
   const isEdit = form.id !== null;
   const mutation = isEdit ? updateCategory : createCategory;
 
-  if (!session) return null;
+  if (!session || !allowed) return null;
 
   function startEdit(c: CategoryWithCount) {
     setForm({ id: c.id, name: c.name, icon: c.icon ?? "", description: c.description ?? "" });

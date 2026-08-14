@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuthStore } from "../../stores/authStore";
+import { useRequirePermission } from "../auth/useRequirePermission";
 import { usePageHeader } from "../../stores/pageHeaderStore";
 import { PageCard } from "../../components/ui/PageCard";
 import { DataTable } from "../../components/ui/DataTable";
@@ -21,6 +22,7 @@ interface DraftLine {
 export function PurchasesPage() {
   const t = useT();
   const session = useAuthStore((s) => s.session);
+  const allowed = useRequirePermission("purchasing.manage");
   const [showForm, setShowForm] = useState(false);
 
   const purchasesQuery = usePurchaseOrders(session?.store_id);
@@ -43,7 +45,7 @@ export function PurchasesPage() {
     </button>,
   );
 
-  if (!session) return null;
+  if (!session || !allowed) return null;
   const storeId = session.store_id;
 
   function addLine() {

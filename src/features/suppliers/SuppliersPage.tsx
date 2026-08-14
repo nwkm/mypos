@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuthStore } from "../../stores/authStore";
+import { useRequirePermission } from "../auth/useRequirePermission";
 import { usePageHeader } from "../../stores/pageHeaderStore";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { PageCard } from "../../components/ui/PageCard";
@@ -26,6 +27,7 @@ const EMPTY_FORM: SupplierFormState = { id: null, name: "", contactName: "", pho
 export function SuppliersPage() {
   const t = useT();
   const session = useAuthStore((s) => s.session);
+  const allowed = useRequirePermission("purchasing.manage");
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<SupplierFormState>(EMPTY_FORM);
   const [phoneError, setPhoneError] = useState<string | null>(null);
@@ -54,7 +56,7 @@ export function SuppliersPage() {
     </button>,
   );
 
-  if (!session) return null;
+  if (!session || !allowed) return null;
 
   const q = debouncedQuery.trim().toLowerCase();
   const rows = (suppliersQuery.data ?? []).filter((s) => {

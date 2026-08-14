@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
+import { useAuthStore } from "../../stores/authStore";
 import { usePageHeader } from "../../stores/pageHeaderStore";
 import { PageCard } from "../../components/ui/PageCard";
 import { StatusPill } from "../../components/ui/StatusPill";
@@ -40,12 +41,14 @@ function OrderLineRow({
   line,
   original,
   isVoided,
+  readOnly,
   onSaveQty,
   onSavePrice,
 }: {
   line: OrderLine;
   original: { qty: number; unit_price_cents: number };
   isVoided: boolean;
+  readOnly: boolean;
   onSaveQty: (qty: number) => Promise<unknown>;
   onSavePrice: (unitPriceCents: number) => Promise<unknown>;
 }) {
@@ -71,13 +74,13 @@ function OrderLineRow({
         <EditableValue state={qtyState} value={line.qty} format={(n) => String(n)} />
       </td>
       <td className="py-2 pl-2 pr-3">
-        <EditableActions state={qtyState} disabled={isVoided} />
+        <EditableActions state={qtyState} disabled={isVoided || readOnly} />
       </td>
       <td className="px-3 py-2 text-right text-slate-500">
         <EditableValue state={priceState} value={line.unit_price_cents} format={formatMoney} />
       </td>
       <td className="py-2 pl-2 pr-3">
-        <EditableActions state={priceState} disabled={isVoided} />
+        <EditableActions state={priceState} disabled={isVoided || readOnly} />
       </td>
       <td className="px-3 py-2 text-right font-semibold last:pr-1">{formatMoney(line.line_total_cents)}</td>
     </tr>
@@ -86,6 +89,8 @@ function OrderLineRow({
 
 export function OrderDetailPage() {
   const t = useT();
+  const session = useAuthStore((s) => s.session);
+  const canManage = session?.role.permissions.includes("refund.create") ?? false;
   const { saleId } = useParams({ from: "/_app/orders/$saleId" });
   const detailQuery = useOrderDetail(saleId);
   const refundOrder = useRefundOrder();
@@ -163,6 +168,7 @@ export function OrderDetailPage() {
                 line={line}
                 original={originalValues?.[line.id] ?? { qty: line.qty, unit_price_cents: line.unit_price_cents }}
                 isVoided={isVoided}
+                readOnly={!canManage}
                 onSaveQty={(qty) => updateSaleLine.mutateAsync({ saleLineId: line.id, qty })}
                 onSavePrice={(unitPriceCents) =>
                   updateSaleLine.mutateAsync({ saleLineId: line.id, unitPriceCents })
@@ -249,42 +255,44 @@ export function OrderDetailPage() {
           </button>
         </PageCard>
 
-        <PageCard>
-          <h2 className="mb-3 text-base font-semibold text-slate-900">{t("orders.detail.actions")}</h2>
-          <button
-            onClick={() => toggleStatus.mutate(sale.id)}
-            disabled={isVoided || toggleStatus.isPending}
-            className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {isIncomplete ? t("orders.detail.markCompleted") : t("orders.detail.markIncomplete")}
-          </button>
-          {toggleStatus.isError && (
-            <p className="mt-2 text-sm text-red-600">{(toggleStatus.error as Error).message}</p>
-          )}
-          {isIncomplete && remaining > 0 && (
+        {canManage && (
+          <PageCard>
+            <h2 className="mb-3 text-base font-semibold text-slate-900">{t("orders.detail.actions")}</h2>
             <button
-              onClick={() => {
-                setPaymentAmount(centsToEditString(remaining));
-                setShowPayment(true);
-              }}
-              disabled={addPayment.isPending}
-              className="mt-2 w-full rounded-lg bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={() => toggleStatus.mutate(sale.id)}
+              disabled={isVoided || toggleStatus.isPending}
+              className="w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {t("orders.detail.payment")}
+              {isIncomplete ? t("orders.detail.markCompleted") : t("orders.detail.markIncomplete")}
             </button>
-          )}
-          <button
-            onClick={() => setShowConfirm(true)}
-            disabled={isVoided || refundOrder.isPending}
-            title={isVoided ? t("orders.detail.alreadyRefunded") : undefined}
-            className="mt-2 w-full rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-          >
-            {isVoided ? t("orders.detail.refunded") : t("orders.detail.refundOrder")}
-          </button>
-          {refundOrder.isError && (
-            <p className="mt-2 text-sm text-red-600">{(refundOrder.error as Error).message}</p>
-          )}
-        </PageCard>
+            {toggleStatus.isError && (
+              <p className="mt-2 text-sm text-red-600">{(toggleStatus.error as Error).message}</p>
+            )}
+            {isIncomplete && remaining > 0 && (
+              <button
+                onClick={() => {
+                  setPaymentAmount(centsToEditString(remaining));
+                  setShowPayment(true);
+                }}
+                disabled={addPayment.isPending}
+                className="mt-2 w-full rounded-lg bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {t("orders.detail.payment")}
+              </button>
+            )}
+            <button
+              onClick={() => setShowConfirm(true)}
+              disabled={isVoided || refundOrder.isPending}
+              title={isVoided ? t("orders.detail.alreadyRefunded") : undefined}
+              className="mt-2 w-full rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+            >
+              {isVoided ? t("orders.detail.refunded") : t("orders.detail.refundOrder")}
+            </button>
+            {refundOrder.isError && (
+              <p className="mt-2 text-sm text-red-600">{(refundOrder.error as Error).message}</p>
+            )}
+          </PageCard>
+        )}
       </div>
 
       {showConfirm && (

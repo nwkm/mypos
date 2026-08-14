@@ -12,12 +12,14 @@ export function TenderModal({
   error,
   onConfirm,
   onClose,
+  showCard = true,
 }: {
   totalCents: number;
   submitting: boolean;
   error: string | null;
   onConfirm: (payments: PaymentInput[], isDownPayment: boolean) => void;
   onClose: () => void;
+  showCard?: boolean;
 }) {
   const t = useT();
   const [mode, setMode] = useState<"full" | "down_payment">("full");
@@ -92,17 +94,19 @@ export function TenderModal({
                   autoFocus
                 />
               </label>
-              <label className="flex flex-col gap-1 text-sm text-slate-700">
-                {t("checkout.tender.cardManual")}
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={cardDollars}
-                  onChange={(e) => setCardDollars(e.target.value)}
-                  className="rounded border border-slate-300 bg-white px-2 py-1"
-                />
-              </label>
+              {showCard && (
+                <label className="flex flex-col gap-1 text-sm text-slate-700">
+                  {t("checkout.tender.cardManual")}
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={cardDollars}
+                    onChange={(e) => setCardDollars(e.target.value)}
+                    className="rounded border border-slate-300 bg-white px-2 py-1"
+                  />
+                </label>
+              )}
             </div>
 
             <div className="mt-4 flex items-center justify-between text-sm text-slate-500">

@@ -6,6 +6,7 @@ import {
   LineChart,
   PackageSearch,
   ReceiptText,
+  Settings,
   ShoppingCart,
   Tags,
   Truck,
@@ -39,7 +40,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "nav.group.catalog",
     items: [
-      { label: "nav.products", to: "/products", icon: PackageSearch, permission: "catalog.manage" },
+      { label: "nav.products", to: "/products", icon: PackageSearch },
       { label: "nav.categories", to: "/categories", icon: Tags, permission: "catalog.manage" },
       { label: "nav.inventory", to: "/inventory", icon: Boxes },
     ],
@@ -63,6 +64,12 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "nav.reports", to: "/reports", icon: ClipboardList, permission: "reports.view" },
       { label: "nav.analytics", to: "/analytics", icon: LineChart, permission: "reports.view" },
+    ],
+  },
+  {
+    label: "nav.group.admin",
+    items: [
+      { label: "nav.configuration", to: "/configuration", icon: Settings, permission: "config.manage" },
     ],
   },
 ];
