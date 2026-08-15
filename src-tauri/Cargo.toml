@@ -46,6 +46,17 @@ password-hash = { version = "0.5", features = ["getrandom"] }
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = "0.3"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+csv = "1"
+toml = "0.8"
+tokio-postgres = "0.7"
+tokio-postgres-rustls = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["ring", "logging", "std", "tls12"] }
+webpki-roots = "0.26"
+tauri-plugin-dialog = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+futures-util = "0.3"
+bytes = "1"
 
 [dev-dependencies]
 tempfile = "3"

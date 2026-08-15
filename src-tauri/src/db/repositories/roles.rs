@@ -52,6 +52,7 @@ pub const ADMIN_PERMISSIONS: &[&str] = &[
     "customers.manage",
     "purchasing.manage",
     "config.manage",
+    "data.admin",
 ];
 
 pub async fn get_or_create(

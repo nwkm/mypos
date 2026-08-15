@@ -1,3 +1,4 @@
+pub mod admin_data;
 pub mod commands;
 pub mod db;
 pub mod domain;
@@ -93,6 +94,12 @@ pub fn run() {
         commands::media::save_temp_pdf,
         commands::settings::list_store_settings,
         commands::settings::update_store_setting,
+        commands::admin_data::suggested_export_filename,
+        commands::admin_data::export_all_data,
+        commands::admin_data::preview_import_zip,
+        commands::admin_data::import_all_data,
+        commands::admin_data::relaunch_app,
+        commands::admin_data::sync_to_supabase,
     ]);
 
     #[cfg(debug_assertions)]
@@ -107,6 +114,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(specta_builder.invoke_handler())
         .setup(move |app| {
             specta_builder.mount_events(app);

@@ -4,6 +4,14 @@
 
 ### Added
 
+#### Data Backup, Restore & Supabase Sync
+- **Feature**: Three new admin actions on the Configuration page. **Export All Data** dumps every table to CSV, zipped into a single `YYYYMMDD-HHMMSS-global.zip` via a native save dialog. **Import (Replace Data)** picks a zip of that same shape and destructively replaces the entire local database — gated behind a preflight row-count preview and a typed store-name confirmation, with an automatic timestamped backup of the current database taken first. **Push to Supabase** does a one-way, on-demand snapshot push of the full local database to an external Supabase Postgres database (drop/recreate/`COPY` per table, no FK constraints on the mirror).
+- **Permission**: New `data.admin` permission (admin-only), separate from `config.manage` — full database replacement and external credential use are materially more sensitive than the existing display toggles on the same page.
+- **Import safety**: The replacement database is always rebuilt from the *current* app's own migrations (never the export's schema), then bulk-inserted and checked with `PRAGMA foreign_key_check` before anything is swapped in; a failure leaves the live database completely untouched. Swapping in the new file closes the app's connection pool, so the frontend triggers a full app restart afterward rather than attempting a live in-process pool swap.
+- **Supabase config**: Connection string lives in `<app_data_dir>/supabase.toml`, created by hand by an admin — never entered into the UI or stored in the SQLite database. See the README's "Configuring Supabase Sync" section for setup.
+- **Backend**: New `admin_data` module (`export.rs`/`import.rs`/`sync.rs`/`config.rs`/`csvgen.rs`/`tables.rs`) and five new Tauri commands in `commands/admin_data.rs`. New dependencies: `zip`, `csv`, `tokio-postgres` (+ `tokio-postgres-rustls`/`rustls`/`webpki-roots` for TLS), `toml`, `chrono`, `tauri-plugin-dialog`.
+- See `docs/data-backup-sync-architecture.md` and `docs/data-backup-sync-guide.md` for details.
+
 #### Role-Based Permissions & Admin Configuration
 - **Feature**: Three real permission tiers. Cashiers get a narrowed, mostly read-only experience (Terminal + shift/cash, view-only Orders/Products/Inventory). Managers get full parity with what was previously admin-only (product/category management, employee management, on top of everything they already had). Admins additionally get a new **Configuration** page.
 - **Route guard**: A new `useRequirePermission` hook redirects to `/` when a role lacks a page's permission — previously only the sidebar hid links, so a cashier could still reach any page's URL directly.

@@ -1,3 +1,4 @@
+pub mod admin_data;
 pub mod auth;
 pub mod catalog;
 pub mod checkout;

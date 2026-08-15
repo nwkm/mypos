@@ -694,6 +694,77 @@ async updateStoreSetting(storeId: string, key: string, value: string) : Promise<
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Suggested filename for a fresh export, e.g. `20260815-143022-global.zip`
+ * — computed in Rust so the timestamp format has one source of truth.
+ */
+async suggestedExportFilename() : Promise<string> {
+    return await TAURI_INVOKE("suggested_export_filename");
+},
+/**
+ * Dumps every table to CSV, zipped into `dest_path` (chosen by the admin
+ * via a native save dialog on the frontend).
+ */
+async exportAllData(destPath: string) : Promise<Result<ExportSummary, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("export_all_data", { destPath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Read-only preflight for a candidate import zip: validates its shape
+ * against the current schema and returns per-table row counts, so the
+ * frontend can show a confirmation summary before anything destructive
+ * happens.
+ */
+async previewImportZip(zipPath: string) : Promise<Result<ImportPreflight, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("preview_import_zip", { zipPath }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Replaces the entire local database with the contents of `zip_path`.
+ * `confirm_phrase` must exactly match the current store's name — this is
+ * the admin's typed confirmation that they mean to destroy the current
+ * data. Backs up the current database first (see `admin_data::import`).
+ * 
+ * On success, `state.db` has already been closed as part of the file
+ * swap — the frontend must call `relaunch_app` immediately after this
+ * resolves so the app reopens against the new database.
+ */
+async importAllData(zipPath: string, confirmPhrase: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("import_all_data", { zipPath, confirmPhrase }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Relaunches the app. Must be called by the frontend right after a
+ * successful `import_all_data`, since that command closes `state.db` as
+ * part of swapping the database file in place.
+ */
+async relaunchApp() : Promise<void> {
+    await TAURI_INVOKE("relaunch_app");
+},
+/**
+ * One-way push of the full local snapshot to the Supabase Postgres
+ * database configured in `<app_data_dir>/supabase.toml`.
+ */
+async syncToSupabase() : Promise<Result<SyncSummary, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("sync_to_supabase") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -733,7 +804,9 @@ export type DailySales = { day: string; orders: number; total_cents: number }
  * (basis points, e.g. 1000 = 10%) or a fixed amount off.
  */
 export type Discount = { kind: "Percentage"; value: number } | { kind: "Fixed"; value: Money }
+export type ExportSummary = { table_count: number; total_rows: number }
 export type HealthStatus = { db_connected: boolean }
+export type ImportPreflight = { manifest_app_version: string; table_row_counts: Partial<{ [key in string]: number }> }
 /**
  * Store-wide inventory counters for the stat tiles atop the Inventory page.
  */
@@ -819,6 +892,7 @@ export type Supplier = { id: string; store_id: string; name: string; contact_nam
  * A supplier alongside how many active products source from it.
  */
 export type SupplierWithCount = { id: string; store_id: string; name: string; contact_name: string | null; phone: string | null; email: string | null; address: string | null; product_count: number }
+export type SyncSummary = { table_count: number; rows_pushed: Partial<{ [key in string]: number }> }
 export type TaxRate = { id: string; store_id: string; name: string; rate_bps: number; updated_at: number; version: number; deleted: boolean }
 export type TopProduct = { product_name: string; qty_sold: number; revenue_cents: number }
 export type User = { id: string; store_id: string; display_name: string; role_id: string; active: boolean; email: string | null; phone: string | null; username: string | null; employee_code: string | null; hire_date: number | null; manager_id: string | null; updated_at: number; version: number; deleted: boolean }

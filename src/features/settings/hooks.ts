@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "../../stores/authStore";
-import { settingsApi } from "./api";
+import { adminDataApi, settingsApi } from "./api";
 
 export function useStoreSettings(storeId: string | undefined) {
   return useQuery({
@@ -46,4 +46,23 @@ export function useStoreConfig(): StoreConfig {
     customersShowLoyalty: shown("customers.show_loyalty"),
     customersShowEmail: shown("customers.show_email"),
   };
+}
+
+export function useExportAllData() {
+  return useMutation({ mutationFn: (destPath: string) => adminDataApi.exportAll(destPath) });
+}
+
+export function usePreviewImport() {
+  return useMutation({ mutationFn: (zipPath: string) => adminDataApi.previewImport(zipPath) });
+}
+
+export function useImportAllData() {
+  return useMutation({
+    mutationFn: (input: { zipPath: string; confirmPhrase: string }) =>
+      adminDataApi.importAll(input.zipPath, input.confirmPhrase),
+  });
+}
+
+export function useSyncToSupabase() {
+  return useMutation({ mutationFn: () => adminDataApi.syncToSupabase() });
 }
