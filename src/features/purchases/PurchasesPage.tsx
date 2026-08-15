@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useAuthStore } from "../../stores/authStore";
 import { useRequirePermission } from "../auth/useRequirePermission";
 import { usePageHeader } from "../../stores/pageHeaderStore";
+import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { PageCard } from "../../components/ui/PageCard";
+import { SearchFilterBar } from "../../components/ui/SearchFilterBar";
 import { DataTable } from "../../components/ui/DataTable";
 import { StatusPill } from "../../components/ui/StatusPill";
 import { FormField, inputClassName } from "../../components/ui/FormField";
@@ -34,19 +36,29 @@ export function PurchasesPage() {
   const [supplierId, setSupplierId] = useState("");
   const [reference, setReference] = useState("");
   const [lines, setLines] = useState<DraftLine[]>([]);
+  const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query, 200);
 
   usePageHeader(
     t("purchases.page.title"),
-    <button
-      onClick={() => setShowForm((v) => !v)}
-      className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-blue-600 hover:bg-blue-50"
-    >
-      {showForm ? t("purchases.page.close") : t("purchases.page.newPurchase")}
-    </button>,
+    showForm ? null : (
+      <button
+        onClick={() => setShowForm(true)}
+        className="rounded-lg bg-white px-3 py-1.5 text-sm font-semibold text-blue-600 hover:bg-blue-50"
+      >
+        {t("purchases.page.newPurchase")}
+      </button>
+    ),
   );
 
   if (!session || !allowed) return null;
   const storeId = session.store_id;
+
+  const q = debouncedQuery.trim().toLowerCase();
+  const rows = (purchasesQuery.data ?? []).filter((o) => {
+    if (!q) return true;
+    return o.reference.toLowerCase().includes(q) || o.supplier_name.toLowerCase().includes(q);
+  });
 
   function addLine() {
     const first = productsQuery.data?.[0];
@@ -153,22 +165,32 @@ export function PurchasesPage() {
             )}
           </div>
 
-          <button
-            onClick={handleCreate}
-            disabled={createPo.isPending}
-            className="mt-4 rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
-          >
-            {createPo.isPending ? t("common.saving") : t("purchases.page.createPo")}
-          </button>
+          <div className="mt-4 flex items-center gap-2">
+            <button
+              onClick={handleCreate}
+              disabled={createPo.isPending}
+              className="rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+            >
+              {createPo.isPending ? t("common.saving") : t("purchases.page.createPo")}
+            </button>
+            <button
+              onClick={() => setShowForm(false)}
+              className="rounded-lg bg-slate-100 px-4 py-2.5 font-semibold text-slate-600 hover:bg-slate-200"
+            >
+              {t("purchases.page.close")}
+            </button>
+          </div>
           {createPo.isError && <p className="mt-2 text-sm text-red-600">{(createPo.error as Error).message}</p>}
         </PageCard>
       )}
 
       <PageCard>
+        <SearchFilterBar value={query} onChange={setQuery} placeholder={t("purchases.page.searchPlaceholder")} />
+
         <DataTable<PurchaseOrderSummary>
           tint="amber"
           loading={purchasesQuery.isLoading}
-          rows={purchasesQuery.data ?? []}
+          rows={rows}
           rowKey={(o) => o.id}
           emptyMessage={t("purchases.page.noPurchaseOrders")}
           columns={[

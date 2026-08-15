@@ -47,7 +47,11 @@ pub async fn save_product_image(
 /// OS's default viewer" instead, which has its own working print command.
 #[tauri::command]
 #[specta::specta]
-pub async fn save_temp_pdf(app: AppHandle, filename: String, bytes: Vec<u8>) -> Result<String, String> {
+pub async fn save_temp_pdf(
+    app: AppHandle,
+    filename: String,
+    bytes: Vec<u8>,
+) -> Result<String, String> {
     let dir = app
         .path()
         .app_cache_dir()

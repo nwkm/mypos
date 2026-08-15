@@ -21,7 +21,11 @@ fn ean13_check_digit(first12: &str) -> u32 {
         .enumerate()
         .map(|(i, c)| {
             let d = c.to_digit(10).expect("first12 must be all digits");
-            if i % 2 == 0 { d } else { d * 3 }
+            if i % 2 == 0 {
+                d
+            } else {
+                d * 3
+            }
         })
         .sum();
     (10 - (sum % 10)) % 10
@@ -70,7 +74,9 @@ async fn main() {
             continue;
         }
         if used_codes.contains(&correct_code) {
-            eprintln!("  skipped {code}: corrected code {correct_code} collides with an existing barcode");
+            eprintln!(
+                "  skipped {code}: corrected code {correct_code} collides with an existing barcode"
+            );
             continue;
         }
 

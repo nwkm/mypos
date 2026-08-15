@@ -51,6 +51,9 @@ export const orders = defineDict({
     "orders.detail.remainingHint": "សមតុល្យនៅសល់៖ {amount}",
     "orders.detail.paymentHistory": "ប្រវត្តិការទូទាត់",
     "orders.detail.recording": "កំពុងកត់ត្រា...",
+    "orders.detail.searchCustomer": "ស្វែងរកអតិថិជន...",
+    "orders.detail.searchCashier": "ស្វែងរកអ្នកគិតលុយ...",
+    "orders.detail.noResults": "រកមិនឃើញលទ្ធផលទេ។",
   },
   en: {
     "orders.page.title": "Orders",
@@ -102,5 +105,8 @@ export const orders = defineDict({
     "orders.detail.remainingHint": "Remaining balance: {amount}",
     "orders.detail.paymentHistory": "Payment History",
     "orders.detail.recording": "Recording…",
+    "orders.detail.searchCustomer": "Search customer…",
+    "orders.detail.searchCashier": "Search cashier…",
+    "orders.detail.noResults": "No results.",
   },
 });

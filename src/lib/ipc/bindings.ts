@@ -568,6 +568,56 @@ async addOrderPayment(saleId: string, amountCents: number) : Promise<Result<Orde
 }
 },
 /**
+ * Corrects the customer on an order from the Order Detail page. Gated on
+ * `refund.create`; only allowed while the order is still 'incomplete'.
+ */
+async updateOrderCustomer(saleId: string, customerId: string | null) : Promise<Result<OrderDetail, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_order_customer", { saleId, customerId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Corrects the cashier on an order from the Order Detail page. Gated on
+ * `refund.create`; only allowed while the order is still 'incomplete'.
+ */
+async updateOrderCashier(saleId: string, cashierId: string) : Promise<Result<OrderDetail, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_order_cashier", { saleId, cashierId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Corrects the date/time on an order from the Order Detail page. Gated on
+ * `refund.create`; only allowed while the order is still 'incomplete'.
+ */
+async updateOrderDate(saleId: string, createdAt: number) : Promise<Result<OrderDetail, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_order_date", { saleId, createdAt }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Directly sets the total paid amount on an order from the Order Detail
+ * page, replacing existing payment rows with a single consolidated
+ * payment. Gated on `refund.create`; only allowed while the order is still
+ * 'incomplete'.
+ */
+async updateOrderPaid(saleId: string, paidCents: number) : Promise<Result<OrderDetail, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_order_paid", { saleId, paidCents }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * The Reports page in one call: sales/profit/orders/AOV, payment method
  * breakdown, top products, and a day-by-day table, over the trailing
  * `range_days` (defaults to 30 when omitted).
@@ -622,6 +672,10 @@ async saveTempPdf(filename: string, bytes: number[]) : Promise<Result<string, st
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Every role needs to know which fields/columns are hidden, not just
+ * admins — reading config is open to any logged-in session.
+ */
 async listStoreSettings(storeId: string) : Promise<Result<StoreSetting[], string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_store_settings", { storeId }) };
@@ -630,6 +684,9 @@ async listStoreSettings(storeId: string) : Promise<Result<StoreSetting[], string
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Changes a single store-wide config toggle. Admin-only (`config.manage`).
+ */
 async updateStoreSetting(storeId: string, key: string, value: string) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_store_setting", { storeId, key, value }) };

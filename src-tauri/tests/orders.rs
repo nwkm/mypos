@@ -71,7 +71,12 @@ async fn seed(pool: &DbPool, price_cents: i64) -> Fixture {
 /// `payments`) so tests can exercise the new toggle/payment paths on a
 /// realistic order without a separate "checkout with partial tender" path
 /// (checkout still requires full tender by design).
-async fn seed_incomplete_order(pool: &DbPool, fx: &Fixture, total_cents: i64, paid_cents: i64) -> String {
+async fn seed_incomplete_order(
+    pool: &DbPool,
+    fx: &Fixture,
+    total_cents: i64,
+    paid_cents: i64,
+) -> String {
     let sale_id = uuid::Uuid::now_v7().to_string();
     let receipt = sale_service::checkout(
         pool,
@@ -192,7 +197,9 @@ async fn add_payment_rejects_amount_exceeding_remaining() {
         .expect_err("should reject overpayment");
     assert!(matches!(
         err,
-        orders::AddPaymentError::ExceedsRemaining { remaining_cents: 600 }
+        orders::AddPaymentError::ExceedsRemaining {
+            remaining_cents: 600
+        }
     ));
 }
 

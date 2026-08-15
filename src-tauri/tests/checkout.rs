@@ -258,7 +258,9 @@ async fn down_payment_under_total_creates_incomplete_sale() {
 
     let mut input = checkout_input(&fx, &uuid::Uuid::now_v7().to_string(), 1, 400);
     input.is_down_payment = true;
-    let receipt = sale_service::checkout(&pool, input).await.expect("checkout");
+    let receipt = sale_service::checkout(&pool, input)
+        .await
+        .expect("checkout");
 
     assert_eq!(receipt.sale.status, "incomplete");
     assert_eq!(receipt.sale.total_cents, 1000);
@@ -280,7 +282,9 @@ async fn down_payment_covering_full_total_creates_completed_sale() {
 
     let mut input = checkout_input(&fx, &uuid::Uuid::now_v7().to_string(), 1, 1000);
     input.is_down_payment = true;
-    let receipt = sale_service::checkout(&pool, input).await.expect("checkout");
+    let receipt = sale_service::checkout(&pool, input)
+        .await
+        .expect("checkout");
 
     assert_eq!(receipt.sale.status, "completed");
 }
@@ -311,8 +315,5 @@ async fn down_payment_rejects_amount_exceeding_total() {
         .await
         .expect_err("should reject down payment over total");
 
-    assert!(matches!(
-        err,
-        CheckoutError::DownPaymentExceedsTotal { .. }
-    ));
+    assert!(matches!(err, CheckoutError::DownPaymentExceedsTotal { .. }));
 }

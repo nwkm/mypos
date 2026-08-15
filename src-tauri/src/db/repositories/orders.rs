@@ -18,6 +18,30 @@ pub enum UpdateLineError {
 }
 
 #[derive(Debug, thiserror::Error)]
+pub enum UpdateFieldError {
+    #[error("order not found")]
+    NotFound,
+    #[error("only orders with status 'incomplete' can be edited this way")]
+    NotEditable,
+    #[error(transparent)]
+    Db(#[from] sqlx::Error),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum UpdatePaidError {
+    #[error("order not found")]
+    NotFound,
+    #[error("only orders with status 'incomplete' can be edited this way")]
+    NotEditable,
+    #[error("paid amount cannot be negative")]
+    Negative,
+    #[error("paid amount cannot exceed the order total of {total_cents} cents")]
+    ExceedsTotal { total_cents: i64 },
+    #[error(transparent)]
+    Db(#[from] sqlx::Error),
+}
+
+#[derive(Debug, thiserror::Error)]
 pub enum ToggleStatusError {
     #[error("order not found")]
     NotFound,
@@ -462,7 +486,233 @@ pub async fn add_payment(
         "sale.payment_added",
         "sale",
         sale_id,
-        Some(&serde_json::json!({ "amount_cents": amount_cents, "remaining_cents": new_remaining })),
+        Some(
+            &serde_json::json!({ "amount_cents": amount_cents, "remaining_cents": new_remaining }),
+        ),
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(find_detail(pool, sale_id)
+        .await?
+        .expect("sale exists — just updated it"))
+}
+
+/// Corrects the customer on an order from the Order Detail page. Only
+/// allowed while the order is still 'incomplete' — completed and voided
+/// orders are read-only.
+pub async fn update_customer(
+    pool: &DbPool,
+    sale_id: &str,
+    customer_id: Option<&str>,
+    actor_id: &str,
+) -> Result<OrderDetail, UpdateFieldError> {
+    let mut tx = pool.begin().await?;
+
+    let row: Option<(String, String)> =
+        sqlx::query_as("SELECT status, store_id FROM sales WHERE id = ?")
+            .bind(sale_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let Some((status, store_id)) = row else {
+        return Err(UpdateFieldError::NotFound);
+    };
+    if status != "incomplete" {
+        return Err(UpdateFieldError::NotEditable);
+    }
+
+    sqlx::query("UPDATE sales SET customer_id = ? WHERE id = ?")
+        .bind(customer_id)
+        .bind(sale_id)
+        .execute(&mut *tx)
+        .await?;
+
+    crate::db::repositories::audit::record(
+        &mut tx,
+        &store_id,
+        None,
+        Some(actor_id),
+        "sale.customer_updated",
+        "sale",
+        sale_id,
+        Some(&serde_json::json!({ "customer_id": customer_id })),
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(find_detail(pool, sale_id)
+        .await?
+        .expect("sale exists — just updated it"))
+}
+
+/// Corrects the cashier on an order from the Order Detail page. Only
+/// allowed while the order is still 'incomplete' — completed and voided
+/// orders are read-only.
+pub async fn update_cashier(
+    pool: &DbPool,
+    sale_id: &str,
+    cashier_id: &str,
+    actor_id: &str,
+) -> Result<OrderDetail, UpdateFieldError> {
+    let mut tx = pool.begin().await?;
+
+    let row: Option<(String, String)> =
+        sqlx::query_as("SELECT status, store_id FROM sales WHERE id = ?")
+            .bind(sale_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let Some((status, store_id)) = row else {
+        return Err(UpdateFieldError::NotFound);
+    };
+    if status != "incomplete" {
+        return Err(UpdateFieldError::NotEditable);
+    }
+
+    sqlx::query("UPDATE sales SET cashier_id = ? WHERE id = ?")
+        .bind(cashier_id)
+        .bind(sale_id)
+        .execute(&mut *tx)
+        .await?;
+
+    crate::db::repositories::audit::record(
+        &mut tx,
+        &store_id,
+        None,
+        Some(actor_id),
+        "sale.cashier_updated",
+        "sale",
+        sale_id,
+        Some(&serde_json::json!({ "cashier_id": cashier_id })),
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(find_detail(pool, sale_id)
+        .await?
+        .expect("sale exists — just updated it"))
+}
+
+/// Corrects the date/time on an order from the Order Detail page. Only
+/// allowed while the order is still 'incomplete' — completed and voided
+/// orders are read-only.
+pub async fn update_date(
+    pool: &DbPool,
+    sale_id: &str,
+    created_at: i64,
+    actor_id: &str,
+) -> Result<OrderDetail, UpdateFieldError> {
+    let mut tx = pool.begin().await?;
+
+    let row: Option<(String, String)> =
+        sqlx::query_as("SELECT status, store_id FROM sales WHERE id = ?")
+            .bind(sale_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let Some((status, store_id)) = row else {
+        return Err(UpdateFieldError::NotFound);
+    };
+    if status != "incomplete" {
+        return Err(UpdateFieldError::NotEditable);
+    }
+
+    sqlx::query("UPDATE sales SET created_at = ? WHERE id = ?")
+        .bind(created_at)
+        .bind(sale_id)
+        .execute(&mut *tx)
+        .await?;
+
+    crate::db::repositories::audit::record(
+        &mut tx,
+        &store_id,
+        None,
+        Some(actor_id),
+        "sale.date_updated",
+        "sale",
+        sale_id,
+        Some(&serde_json::json!({ "created_at": created_at })),
+    )
+    .await?;
+
+    tx.commit().await?;
+
+    Ok(find_detail(pool, sale_id)
+        .await?
+        .expect("sale exists — just updated it"))
+}
+
+/// Directly sets the total paid amount on an order from the Order Detail
+/// page, replacing whatever payment rows already exist with a single
+/// consolidated payment. Only allowed while the order is still
+/// 'incomplete'. Recomputes status: paid >= total flips to 'completed',
+/// otherwise the order stays (or becomes) 'incomplete'.
+pub async fn update_paid(
+    pool: &DbPool,
+    sale_id: &str,
+    paid_cents: i64,
+    actor_id: &str,
+) -> Result<OrderDetail, UpdatePaidError> {
+    if paid_cents < 0 {
+        return Err(UpdatePaidError::Negative);
+    }
+
+    let mut tx = pool.begin().await?;
+
+    let row: Option<(String, i64, String)> =
+        sqlx::query_as("SELECT status, total_cents, store_id FROM sales WHERE id = ?")
+            .bind(sale_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let Some((status, total_cents, store_id)) = row else {
+        return Err(UpdatePaidError::NotFound);
+    };
+    if status != "incomplete" {
+        return Err(UpdatePaidError::NotEditable);
+    }
+    if paid_cents > total_cents {
+        return Err(UpdatePaidError::ExceedsTotal { total_cents });
+    }
+
+    sqlx::query("DELETE FROM payments WHERE sale_id = ?")
+        .bind(sale_id)
+        .execute(&mut *tx)
+        .await?;
+
+    if paid_cents > 0 {
+        crate::db::repositories::sales::insert_payment(
+            &mut tx,
+            sale_id,
+            crate::db::repositories::sales::NewPayment {
+                method: "cash",
+                amount_cents: paid_cents,
+            },
+        )
+        .await?;
+    }
+
+    let new_status = if paid_cents >= total_cents {
+        "completed"
+    } else {
+        "incomplete"
+    };
+
+    sqlx::query("UPDATE sales SET status = ? WHERE id = ?")
+        .bind(new_status)
+        .bind(sale_id)
+        .execute(&mut *tx)
+        .await?;
+
+    crate::db::repositories::audit::record(
+        &mut tx,
+        &store_id,
+        None,
+        Some(actor_id),
+        "sale.paid_amount_set",
+        "sale",
+        sale_id,
+        Some(&serde_json::json!({ "paid_cents": paid_cents, "status": new_status })),
     )
     .await?;
 

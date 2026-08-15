@@ -18,7 +18,12 @@ import {
   useUpdateSaleLine,
   useToggleOrderStatus,
   useAddOrderPayment,
+  useUpdateOrderCustomer,
+  useUpdateOrderCashier,
+  useUpdateOrderDate,
+  useUpdateOrderPaid,
 } from "./hooks";
+import { CustomerField, CashierField, DateField, PaidField } from "./OrderDetailFields";
 import { useT } from "../../i18n/useT";
 
 function centsToEditString(cents: number): string {
@@ -40,15 +45,13 @@ function parseQtyInput(s: string): number | null {
 function OrderLineRow({
   line,
   original,
-  isVoided,
-  readOnly,
+  canEditFields,
   onSaveQty,
   onSavePrice,
 }: {
   line: OrderLine;
   original: { qty: number; unit_price_cents: number };
-  isVoided: boolean;
-  readOnly: boolean;
+  canEditFields: boolean;
   onSaveQty: (qty: number) => Promise<unknown>;
   onSavePrice: (unitPriceCents: number) => Promise<unknown>;
 }) {
@@ -74,13 +77,13 @@ function OrderLineRow({
         <EditableValue state={qtyState} value={line.qty} format={(n) => String(n)} />
       </td>
       <td className="py-2 pl-2 pr-3">
-        <EditableActions state={qtyState} disabled={isVoided || readOnly} />
+        <EditableActions state={qtyState} disabled={!canEditFields} />
       </td>
       <td className="px-3 py-2 text-right text-slate-500">
         <EditableValue state={priceState} value={line.unit_price_cents} format={formatMoney} />
       </td>
       <td className="py-2 pl-2 pr-3">
-        <EditableActions state={priceState} disabled={isVoided || readOnly} />
+        <EditableActions state={priceState} disabled={!canEditFields} />
       </td>
       <td className="px-3 py-2 text-right font-semibold last:pr-1">{formatMoney(line.line_total_cents)}</td>
     </tr>
@@ -97,6 +100,10 @@ export function OrderDetailPage() {
   const updateSaleLine = useUpdateSaleLine(saleId);
   const toggleStatus = useToggleOrderStatus(saleId);
   const addPayment = useAddOrderPayment(saleId);
+  const updateCustomer = useUpdateOrderCustomer(saleId);
+  const updateCashier = useUpdateOrderCashier(saleId);
+  const updateDate = useUpdateOrderDate(saleId);
+  const updatePaid = useUpdateOrderPaid(saleId);
   const storeQuery = useDefaultStore();
   const [showConfirm, setShowConfirm] = useState(false);
   const [showInvoice, setShowInvoice] = useState(false);
@@ -146,6 +153,7 @@ export function OrderDetailPage() {
   const remaining = Math.max(sale.total_cents - paid, 0);
   const isVoided = sale.status === "voided";
   const isIncomplete = sale.status === "incomplete";
+  const canEditFields = canManage && isIncomplete;
 
   return (
     <div className="grid grid-cols-1 gap-4 p-6 lg:grid-cols-[1fr_320px]">
@@ -167,8 +175,7 @@ export function OrderDetailPage() {
                 key={line.id}
                 line={line}
                 original={originalValues?.[line.id] ?? { qty: line.qty, unit_price_cents: line.unit_price_cents }}
-                isVoided={isVoided}
-                readOnly={!canManage}
+                canEditFields={canEditFields}
                 onSaveQty={(qty) => updateSaleLine.mutateAsync({ saleLineId: line.id, qty })}
                 onSavePrice={(unitPriceCents) =>
                   updateSaleLine.mutateAsync({ saleLineId: line.id, unitPriceCents })
@@ -211,19 +218,47 @@ export function OrderDetailPage() {
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">{t("orders.detail.customer")}</dt>
-              <dd className="font-medium text-slate-900">{detail.customer_name ?? t("orders.page.walkIn")}</dd>
+              <dd>
+                <CustomerField
+                  storeId={sale.store_id}
+                  customerId={sale.customer_id}
+                  customerName={detail.customer_name}
+                  canEdit={canEditFields}
+                  onSave={(customerId) => updateCustomer.mutateAsync(customerId)}
+                />
+              </dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">{t("orders.detail.cashier")}</dt>
-              <dd className="font-medium text-slate-900">{detail.cashier_name}</dd>
+              <dd>
+                <CashierField
+                  cashierId={sale.cashier_id}
+                  cashierName={detail.cashier_name}
+                  canEdit={canEditFields}
+                  onSave={(cashierId) => updateCashier.mutateAsync(cashierId)}
+                />
+              </dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">{t("orders.detail.date")}</dt>
-              <dd className="font-medium text-slate-900">{formatDateTime(sale.created_at)}</dd>
+              <dd>
+                <DateField
+                  value={sale.created_at}
+                  canEdit={canEditFields}
+                  onSave={(ms) => updateDate.mutateAsync(ms)}
+                />
+              </dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">{t("orders.detail.paid")}</dt>
-              <dd className="font-bold text-slate-900">{formatMoney(paid)}</dd>
+              <dd>
+                <PaidField
+                  paidCents={paid}
+                  totalCents={sale.total_cents}
+                  canEdit={canEditFields}
+                  onSave={(cents) => updatePaid.mutateAsync(cents)}
+                />
+              </dd>
             </div>
             {isIncomplete && (
               <div className="flex justify-between">
@@ -232,6 +267,13 @@ export function OrderDetailPage() {
               </div>
             )}
           </dl>
+          {(updateCustomer.isError || updateCashier.isError || updateDate.isError || updatePaid.isError) && (
+            <p className="mt-2 text-sm text-red-600">
+              {(
+                (updateCustomer.error ?? updateCashier.error ?? updateDate.error ?? updatePaid.error) as Error
+              ).message}
+            </p>
+          )}
           {payments.length > 0 && (
             <div className="mt-4 border-t border-slate-100 pt-3">
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">

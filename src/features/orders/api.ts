@@ -16,4 +16,16 @@ export const ordersApi = {
 
   addPayment: (saleId: string, amountCents: number) =>
     unwrap(commands.addOrderPayment(saleId, amountCents)),
+
+  updateCustomer: (saleId: string, customerId: string | null) =>
+    unwrap(commands.updateOrderCustomer(saleId, customerId)),
+
+  updateCashier: (saleId: string, cashierId: string) =>
+    unwrap(commands.updateOrderCashier(saleId, cashierId)),
+
+  updateDate: (saleId: string, createdAt: number) =>
+    unwrap(commands.updateOrderDate(saleId, createdAt)),
+
+  updatePaid: (saleId: string, paidCents: number) =>
+    unwrap(commands.updateOrderPaid(saleId, paidCents)),
 };

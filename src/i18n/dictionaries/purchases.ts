@@ -3,6 +3,7 @@ import { defineDict } from "../defineDict";
 export const purchases = defineDict({
   km: {
     "purchases.page.title": "ការបញ្ជាទិញទំនិញចូល",
+    "purchases.page.searchPlaceholder": "ស្វែងរកលេខយោង ឬអ្នកផ្គត់ផ្គង់...",
     "purchases.page.close": "បិទ",
     "purchases.page.newPurchase": "+ ការទិញថ្មី",
     "purchases.page.newPoTitle": "ការបញ្ជាទិញទំនិញចូលថ្មី",
@@ -24,6 +25,7 @@ export const purchases = defineDict({
   },
   en: {
     "purchases.page.title": "Purchase Orders",
+    "purchases.page.searchPlaceholder": "Search reference or supplier…",
     "purchases.page.close": "Close",
     "purchases.page.newPurchase": "+ New Purchase",
     "purchases.page.newPoTitle": "New Purchase Order",

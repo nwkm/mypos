@@ -61,3 +61,47 @@ export function useAddOrderPayment(saleId: string | undefined) {
     },
   });
 }
+
+export function useUpdateOrderCustomer(saleId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (customerId: string | null) => ordersApi.updateCustomer(saleId as string, customerId),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(["orderDetail", saleId], detail);
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+}
+
+export function useUpdateOrderCashier(saleId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (cashierId: string) => ordersApi.updateCashier(saleId as string, cashierId),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(["orderDetail", saleId], detail);
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+}
+
+export function useUpdateOrderDate(saleId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (createdAt: number) => ordersApi.updateDate(saleId as string, createdAt),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(["orderDetail", saleId], detail);
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+}
+
+export function useUpdateOrderPaid(saleId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (paidCents: number) => ordersApi.updatePaid(saleId as string, paidCents),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(["orderDetail", saleId], detail);
+      queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+}

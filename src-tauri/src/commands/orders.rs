@@ -107,3 +107,70 @@ pub async fn add_order_payment(
         .await
         .map_err(|e| e.to_string())
 }
+
+/// Corrects the customer on an order from the Order Detail page. Gated on
+/// `refund.create`; only allowed while the order is still 'incomplete'.
+#[tauri::command]
+#[specta::specta]
+pub async fn update_order_customer(
+    state: State<'_, AppState>,
+    sale_id: String,
+    customer_id: Option<String>,
+) -> Result<OrderDetail, String> {
+    let session = require_permission(&state, REFUND_CREATE)?;
+    orders::update_customer(
+        &state.db,
+        &sale_id,
+        customer_id.as_deref(),
+        &session.user.id,
+    )
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Corrects the cashier on an order from the Order Detail page. Gated on
+/// `refund.create`; only allowed while the order is still 'incomplete'.
+#[tauri::command]
+#[specta::specta]
+pub async fn update_order_cashier(
+    state: State<'_, AppState>,
+    sale_id: String,
+    cashier_id: String,
+) -> Result<OrderDetail, String> {
+    let session = require_permission(&state, REFUND_CREATE)?;
+    orders::update_cashier(&state.db, &sale_id, &cashier_id, &session.user.id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Corrects the date/time on an order from the Order Detail page. Gated on
+/// `refund.create`; only allowed while the order is still 'incomplete'.
+#[tauri::command]
+#[specta::specta]
+pub async fn update_order_date(
+    state: State<'_, AppState>,
+    sale_id: String,
+    created_at: i64,
+) -> Result<OrderDetail, String> {
+    let session = require_permission(&state, REFUND_CREATE)?;
+    orders::update_date(&state.db, &sale_id, created_at, &session.user.id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Directly sets the total paid amount on an order from the Order Detail
+/// page, replacing existing payment rows with a single consolidated
+/// payment. Gated on `refund.create`; only allowed while the order is still
+/// 'incomplete'.
+#[tauri::command]
+#[specta::specta]
+pub async fn update_order_paid(
+    state: State<'_, AppState>,
+    sale_id: String,
+    paid_cents: i64,
+) -> Result<OrderDetail, String> {
+    let session = require_permission(&state, REFUND_CREATE)?;
+    orders::update_paid(&state.db, &sale_id, paid_cents, &session.user.id)
+        .await
+        .map_err(|e| e.to_string())
+}
