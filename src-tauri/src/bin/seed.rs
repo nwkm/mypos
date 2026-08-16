@@ -1,12 +1,16 @@
-//! Dev-only fake data generator: populates categories, products, variants,
-//! prices, opening stock, suppliers, customers, purchase orders, and a
-//! history of sales so the back-office pages (Orders, Reports, Analytics,
-//! Suppliers, Purchases, Customers) have something to show without manual
-//! data entry.
+//! Dev-only fake data generator: wipes the target database and repopulates
+//! it with categories, products, variants, prices, opening stock,
+//! suppliers, customers, purchase orders, and a history of sales for a
+//! motorbike & bike parts shop, so the back-office pages (Orders, Reports,
+//! Analytics, Suppliers, Purchases, Customers) have something to show
+//! without manual data entry.
 //!
 //! Usage: cargo run --bin seed [path/to/pos.db]
 //! Defaults to the same app-data location Tauri itself opens in dev
 //! (~/Library/Application Support/app.pos.desktop/pos.db on macOS).
+//!
+//! This DELETES the target database file (and its `-wal`/`-shm` sidecars)
+//! before seeding — there is no merge with existing data.
 
 use pos_lib::db::{
     self,
@@ -26,186 +30,83 @@ struct SeedProduct {
     category: &'static str,
     name: &'static str,
     sku: &'static str,
-    barcode: &'static str,
+    /// First 12 digits of the barcode; the EAN-13 check digit is computed
+    /// and appended at seed time.
+    barcode12: &'static str,
     price_cents: i64,
     cost_cents: i64,
     low_stock_threshold: i64,
     stock_qty: i32,
 }
 
-const CATEGORIES: &[&str] = &["Beverages", "Snacks", "Bakery", "Dairy", "Household"];
+const CATEGORIES: &[&str] = &[
+    "Engine Parts",
+    "Brakes",
+    "Tires & Wheels",
+    "Chains & Sprockets",
+    "Electrical & Lighting",
+    "Body & Fairings",
+    "Oils & Fluids",
+    "Accessories",
+];
 
 const SEED_PRODUCTS: &[SeedProduct] = &[
-    SeedProduct {
-        category: "Beverages",
-        name: "Sparkling Water 500ml",
-        sku: "BEV-001",
-        barcode: "0100000000011",
-        price_cents: 199,
-        cost_cents: 90,
-        low_stock_threshold: 20,
-        stock_qty: 120,
-    },
-    SeedProduct {
-        category: "Beverages",
-        name: "Cola 355ml Can",
-        sku: "BEV-002",
-        barcode: "0100000000028",
-        price_cents: 149,
-        cost_cents: 70,
-        low_stock_threshold: 30,
-        stock_qty: 200,
-    },
-    SeedProduct {
-        category: "Beverages",
-        name: "Orange Juice 1L",
-        sku: "BEV-003",
-        barcode: "0100000000035",
-        price_cents: 399,
-        cost_cents: 210,
-        low_stock_threshold: 15,
-        stock_qty: 60,
-    },
-    SeedProduct {
-        category: "Beverages",
-        name: "Cold Brew Coffee 300ml",
-        sku: "BEV-004",
-        barcode: "0100000000042",
-        price_cents: 349,
-        cost_cents: 180,
-        low_stock_threshold: 12,
-        stock_qty: 45,
-    },
-    SeedProduct {
-        category: "Snacks",
-        name: "Potato Chips 150g",
-        sku: "SNK-001",
-        barcode: "0200000000015",
-        price_cents: 299,
-        cost_cents: 140,
-        low_stock_threshold: 20,
-        stock_qty: 80,
-    },
-    SeedProduct {
-        category: "Snacks",
-        name: "Chocolate Bar 45g",
-        sku: "SNK-002",
-        barcode: "0200000000022",
-        price_cents: 179,
-        cost_cents: 80,
-        low_stock_threshold: 30,
-        stock_qty: 150,
-    },
-    SeedProduct {
-        category: "Snacks",
-        name: "Mixed Nuts 200g",
-        sku: "SNK-003",
-        barcode: "0200000000039",
-        price_cents: 549,
-        cost_cents: 300,
-        low_stock_threshold: 10,
-        stock_qty: 40,
-    },
-    SeedProduct {
-        category: "Snacks",
-        name: "Pretzels 250g",
-        sku: "SNK-004",
-        barcode: "0200000000046",
-        price_cents: 249,
-        cost_cents: 110,
-        low_stock_threshold: 15,
-        stock_qty: 70,
-    },
-    SeedProduct {
-        category: "Bakery",
-        name: "Sourdough Loaf",
-        sku: "BAK-001",
-        barcode: "0300000000019",
-        price_cents: 549,
-        cost_cents: 250,
-        low_stock_threshold: 8,
-        stock_qty: 25,
-    },
-    SeedProduct {
-        category: "Bakery",
-        name: "Croissant",
-        sku: "BAK-002",
-        barcode: "0300000000026",
-        price_cents: 299,
-        cost_cents: 130,
-        low_stock_threshold: 15,
-        stock_qty: 50,
-    },
-    SeedProduct {
-        category: "Bakery",
-        name: "Blueberry Muffin",
-        sku: "BAK-003",
-        barcode: "0300000000033",
-        price_cents: 329,
-        cost_cents: 150,
-        low_stock_threshold: 10,
-        stock_qty: 36,
-    },
-    SeedProduct {
-        category: "Dairy",
-        name: "Whole Milk 1L",
-        sku: "DAI-001",
-        barcode: "0400000000013",
-        price_cents: 329,
-        cost_cents: 190,
-        low_stock_threshold: 20,
-        stock_qty: 90,
-    },
-    SeedProduct {
-        category: "Dairy",
-        name: "Greek Yogurt 500g",
-        sku: "DAI-002",
-        barcode: "0400000000020",
-        price_cents: 449,
-        cost_cents: 250,
-        low_stock_threshold: 12,
-        stock_qty: 55,
-    },
-    SeedProduct {
-        category: "Dairy",
-        name: "Cheddar Cheese 200g",
-        sku: "DAI-003",
-        barcode: "0400000000037",
-        price_cents: 599,
-        cost_cents: 340,
-        low_stock_threshold: 8,
-        stock_qty: 30,
-    },
-    SeedProduct {
-        category: "Household",
-        name: "Paper Towels 2pk",
-        sku: "HOU-001",
-        barcode: "0500000000017",
-        price_cents: 499,
-        cost_cents: 260,
-        low_stock_threshold: 12,
-        stock_qty: 65,
-    },
-    SeedProduct {
-        category: "Household",
-        name: "Dish Soap 750ml",
-        sku: "HOU-002",
-        barcode: "0500000000024",
-        price_cents: 379,
-        cost_cents: 190,
-        low_stock_threshold: 10,
-        stock_qty: 48,
-    },
-    SeedProduct {
-        category: "Household",
-        name: "Trash Bags 30ct",
-        sku: "HOU-003",
-        barcode: "0500000000031",
-        price_cents: 699,
-        cost_cents: 380,
-        low_stock_threshold: 6,
-        stock_qty: 20,
-    },
+    // Engine Parts
+    SeedProduct { category: "Engine Parts", name: "Piston Kit 150cc", sku: "ENG-001", barcode12: "010000000001", price_cents: 3499, cost_cents: 2100, low_stock_threshold: 5, stock_qty: 18 },
+    SeedProduct { category: "Engine Parts", name: "Cylinder Gasket Set", sku: "ENG-002", barcode12: "010000000002", price_cents: 899, cost_cents: 450, low_stock_threshold: 10, stock_qty: 40 },
+    SeedProduct { category: "Engine Parts", name: "Spark Plug NGK CR8E", sku: "ENG-003", barcode12: "010000000003", price_cents: 499, cost_cents: 220, low_stock_threshold: 20, stock_qty: 85 },
+    SeedProduct { category: "Engine Parts", name: "Air Filter Element", sku: "ENG-004", barcode12: "010000000004", price_cents: 799, cost_cents: 380, low_stock_threshold: 12, stock_qty: 50 },
+    SeedProduct { category: "Engine Parts", name: "Carburetor Assembly", sku: "ENG-005", barcode12: "010000000005", price_cents: 5999, cost_cents: 3600, low_stock_threshold: 4, stock_qty: 10 },
+    SeedProduct { category: "Engine Parts", name: "Clutch Plate Set", sku: "ENG-006", barcode12: "010000000006", price_cents: 2499, cost_cents: 1400, low_stock_threshold: 6, stock_qty: 22 },
+    // Brakes
+    SeedProduct { category: "Brakes", name: "Front Brake Pad Set", sku: "BRK-001", barcode12: "020000000001", price_cents: 1299, cost_cents: 650, low_stock_threshold: 10, stock_qty: 45 },
+    SeedProduct { category: "Brakes", name: "Rear Brake Pad Set", sku: "BRK-002", barcode12: "020000000002", price_cents: 1199, cost_cents: 600, low_stock_threshold: 10, stock_qty: 40 },
+    SeedProduct { category: "Brakes", name: "Brake Disc Rotor 220mm", sku: "BRK-003", barcode12: "020000000003", price_cents: 2999, cost_cents: 1800, low_stock_threshold: 5, stock_qty: 16 },
+    SeedProduct { category: "Brakes", name: "Brake Lever Assembly", sku: "BRK-004", barcode12: "020000000004", price_cents: 1599, cost_cents: 850, low_stock_threshold: 8, stock_qty: 28 },
+    SeedProduct { category: "Brakes", name: "Brake Fluid DOT4 500ml", sku: "BRK-005", barcode12: "020000000005", price_cents: 599, cost_cents: 290, low_stock_threshold: 15, stock_qty: 60 },
+    SeedProduct { category: "Brakes", name: "Brake Cable", sku: "BRK-006", barcode12: "020000000006", price_cents: 699, cost_cents: 340, low_stock_threshold: 12, stock_qty: 38 },
+    // Tires & Wheels
+    SeedProduct { category: "Tires & Wheels", name: "Tire 80/90-17 Tube Type", sku: "TIR-001", barcode12: "030000000001", price_cents: 3299, cost_cents: 2000, low_stock_threshold: 6, stock_qty: 24 },
+    SeedProduct { category: "Tires & Wheels", name: "Tire 90/90-17 Tube Type", sku: "TIR-002", barcode12: "030000000002", price_cents: 3499, cost_cents: 2150, low_stock_threshold: 6, stock_qty: 20 },
+    SeedProduct { category: "Tires & Wheels", name: "Inner Tube 17in", sku: "TIR-003", barcode12: "030000000003", price_cents: 699, cost_cents: 320, low_stock_threshold: 15, stock_qty: 55 },
+    SeedProduct { category: "Tires & Wheels", name: "Alloy Wheel Rim 17in", sku: "TIR-004", barcode12: "030000000004", price_cents: 8999, cost_cents: 5800, low_stock_threshold: 3, stock_qty: 8 },
+    SeedProduct { category: "Tires & Wheels", name: "Wheel Bearing Set", sku: "TIR-005", barcode12: "030000000005", price_cents: 1199, cost_cents: 600, low_stock_threshold: 10, stock_qty: 32 },
+    SeedProduct { category: "Tires & Wheels", name: "Valve Stem Set", sku: "TIR-006", barcode12: "030000000006", price_cents: 299, cost_cents: 120, low_stock_threshold: 20, stock_qty: 90 },
+    // Chains & Sprockets
+    SeedProduct { category: "Chains & Sprockets", name: "Drive Chain 428H 120L", sku: "CHN-001", barcode12: "040000000001", price_cents: 2199, cost_cents: 1300, low_stock_threshold: 8, stock_qty: 26 },
+    SeedProduct { category: "Chains & Sprockets", name: "Front Sprocket 14T", sku: "CHN-002", barcode12: "040000000002", price_cents: 899, cost_cents: 450, low_stock_threshold: 10, stock_qty: 35 },
+    SeedProduct { category: "Chains & Sprockets", name: "Rear Sprocket 42T", sku: "CHN-003", barcode12: "040000000003", price_cents: 1499, cost_cents: 800, low_stock_threshold: 8, stock_qty: 24 },
+    SeedProduct { category: "Chains & Sprockets", name: "Chain Lube Spray 400ml", sku: "CHN-004", barcode12: "040000000004", price_cents: 649, cost_cents: 300, low_stock_threshold: 15, stock_qty: 48 },
+    SeedProduct { category: "Chains & Sprockets", name: "Master Link Clip", sku: "CHN-005", barcode12: "040000000005", price_cents: 199, cost_cents: 80, low_stock_threshold: 25, stock_qty: 100 },
+    SeedProduct { category: "Chains & Sprockets", name: "Chain Guard", sku: "CHN-006", barcode12: "040000000006", price_cents: 999, cost_cents: 520, low_stock_threshold: 8, stock_qty: 20 },
+    // Electrical & Lighting
+    SeedProduct { category: "Electrical & Lighting", name: "Headlight Bulb H4", sku: "ELC-001", barcode12: "050000000001", price_cents: 599, cost_cents: 280, low_stock_threshold: 15, stock_qty: 60 },
+    SeedProduct { category: "Electrical & Lighting", name: "Tail Light Assembly", sku: "ELC-002", barcode12: "050000000002", price_cents: 1799, cost_cents: 950, low_stock_threshold: 6, stock_qty: 18 },
+    SeedProduct { category: "Electrical & Lighting", name: "Turn Signal Indicator Set", sku: "ELC-003", barcode12: "050000000003", price_cents: 1299, cost_cents: 650, low_stock_threshold: 8, stock_qty: 24 },
+    SeedProduct { category: "Electrical & Lighting", name: "12V Battery YTX7A", sku: "ELC-004", barcode12: "050000000004", price_cents: 3999, cost_cents: 2500, low_stock_threshold: 5, stock_qty: 14 },
+    SeedProduct { category: "Electrical & Lighting", name: "CDI Ignition Module", sku: "ELC-005", barcode12: "050000000005", price_cents: 2999, cost_cents: 1800, low_stock_threshold: 5, stock_qty: 12 },
+    SeedProduct { category: "Electrical & Lighting", name: "Horn 12V", sku: "ELC-006", barcode12: "050000000006", price_cents: 799, cost_cents: 380, low_stock_threshold: 10, stock_qty: 30 },
+    // Body & Fairings
+    SeedProduct { category: "Body & Fairings", name: "Side Mirror Pair", sku: "BOD-001", barcode12: "060000000001", price_cents: 1299, cost_cents: 650, low_stock_threshold: 10, stock_qty: 32 },
+    SeedProduct { category: "Body & Fairings", name: "Fender Front", sku: "BOD-002", barcode12: "060000000002", price_cents: 1899, cost_cents: 1000, low_stock_threshold: 6, stock_qty: 16 },
+    SeedProduct { category: "Body & Fairings", name: "Seat Cover", sku: "BOD-003", barcode12: "060000000003", price_cents: 999, cost_cents: 480, low_stock_threshold: 10, stock_qty: 28 },
+    SeedProduct { category: "Body & Fairings", name: "Handlebar Grip Set", sku: "BOD-004", barcode12: "060000000004", price_cents: 699, cost_cents: 320, low_stock_threshold: 12, stock_qty: 42 },
+    SeedProduct { category: "Body & Fairings", name: "Kick Stand", sku: "BOD-005", barcode12: "060000000005", price_cents: 1499, cost_cents: 800, low_stock_threshold: 8, stock_qty: 20 },
+    SeedProduct { category: "Body & Fairings", name: "Fairing Panel Set", sku: "BOD-006", barcode12: "060000000006", price_cents: 6999, cost_cents: 4200, low_stock_threshold: 3, stock_qty: 6 },
+    // Oils & Fluids
+    SeedProduct { category: "Oils & Fluids", name: "Engine Oil 10W-40 1L", sku: "OIL-001", barcode12: "070000000001", price_cents: 899, cost_cents: 480, low_stock_threshold: 15, stock_qty: 70 },
+    SeedProduct { category: "Oils & Fluids", name: "Engine Oil 20W-50 1L", sku: "OIL-002", barcode12: "070000000002", price_cents: 799, cost_cents: 420, low_stock_threshold: 15, stock_qty: 65 },
+    SeedProduct { category: "Oils & Fluids", name: "Gear Oil 1L", sku: "OIL-003", barcode12: "070000000003", price_cents: 749, cost_cents: 380, low_stock_threshold: 12, stock_qty: 40 },
+    SeedProduct { category: "Oils & Fluids", name: "Coolant 1L", sku: "OIL-004", barcode12: "070000000004", price_cents: 599, cost_cents: 300, low_stock_threshold: 12, stock_qty: 36 },
+    SeedProduct { category: "Oils & Fluids", name: "Fork Oil 500ml", sku: "OIL-005", barcode12: "070000000005", price_cents: 699, cost_cents: 340, low_stock_threshold: 10, stock_qty: 28 },
+    SeedProduct { category: "Oils & Fluids", name: "Chain Cleaner Spray", sku: "OIL-006", barcode12: "070000000006", price_cents: 549, cost_cents: 260, low_stock_threshold: 12, stock_qty: 34 },
+    // Accessories
+    SeedProduct { category: "Accessories", name: "Helmet Full Face", sku: "ACC-001", barcode12: "080000000001", price_cents: 4999, cost_cents: 2800, low_stock_threshold: 5, stock_qty: 20 },
+    SeedProduct { category: "Accessories", name: "Riding Gloves", sku: "ACC-002", barcode12: "080000000002", price_cents: 1599, cost_cents: 800, low_stock_threshold: 10, stock_qty: 34 },
+    SeedProduct { category: "Accessories", name: "Phone Mount Holder", sku: "ACC-003", barcode12: "080000000003", price_cents: 899, cost_cents: 420, low_stock_threshold: 12, stock_qty: 30 },
+    SeedProduct { category: "Accessories", name: "Bike Cover Waterproof", sku: "ACC-004", barcode12: "080000000004", price_cents: 1999, cost_cents: 1100, low_stock_threshold: 8, stock_qty: 22 },
+    SeedProduct { category: "Accessories", name: "USB Charger Socket", sku: "ACC-005", barcode12: "080000000005", price_cents: 799, cost_cents: 380, low_stock_threshold: 10, stock_qty: 26 },
+    SeedProduct { category: "Accessories", name: "Tool Kit Set", sku: "ACC-006", barcode12: "080000000006", price_cents: 1899, cost_cents: 1000, low_stock_threshold: 6, stock_qty: 18 },
 ];
 
 struct SeedSupplier {
@@ -217,22 +118,22 @@ struct SeedSupplier {
 
 const SEED_SUPPLIERS: &[SeedSupplier] = &[
     SeedSupplier {
-        name: "Global Traders",
-        contact_name: "Priya Nair",
+        name: "Metro Moto Parts Wholesale",
+        contact_name: "Sokha Reth",
         phone: "012 345 678",
-        email: "sales@globaltraders.example",
+        email: "sales@metromoto.example",
     },
     SeedSupplier {
-        name: "Metro Wholesale",
+        name: "RideTech Distributors",
         contact_name: "Jordan Lee",
         phone: "092 456 7891",
-        email: "orders@metrowholesale.example",
+        email: "orders@ridetech.example",
     },
     SeedSupplier {
-        name: "Prime Distributors",
+        name: "Prime Bike Supply Co.",
         contact_name: "Alex Chen",
         phone: "017 567 890",
-        email: "hello@primedist.example",
+        email: "hello@primebikesupply.example",
     },
 ];
 
@@ -252,6 +153,40 @@ fn default_db_path() -> PathBuf {
     PathBuf::from(home).join("Library/Application Support/app.pos.desktop/pos.db")
 }
 
+/// Standard EAN-13 check digit: odd positions (1-indexed, i.e. even 0-based
+/// index) weight 1, even positions weight 3 — mirrors `ean13CheckDigit` in
+/// `src/lib/ean13.ts` so seeded barcodes carry a correct checksum.
+fn ean13_check_digit(first12: &str) -> u32 {
+    let sum: u32 = first12
+        .chars()
+        .enumerate()
+        .map(|(i, c)| {
+            let d = c.to_digit(10).expect("barcode12 must be all digits");
+            if i % 2 == 0 {
+                d
+            } else {
+                d * 3
+            }
+        })
+        .sum();
+    (10 - (sum % 10)) % 10
+}
+
+fn ean13(first12: &str) -> String {
+    format!("{first12}{}", ean13_check_digit(first12))
+}
+
+/// Deletes the database file and its WAL/SHM sidecars so seeding starts
+/// from a clean schema instead of merging with whatever was there before.
+fn wipe_existing_db(db_path: &PathBuf) {
+    for suffix in ["", "-wal", "-shm"] {
+        let path = PathBuf::from(format!("{}{suffix}", db_path.display()));
+        if path.exists() {
+            std::fs::remove_file(&path).expect("failed to remove existing db file");
+        }
+    }
+}
+
 #[tokio::main]
 async fn main() {
     let db_path = std::env::args()
@@ -264,6 +199,9 @@ async fn main() {
         .expect("db path has no parent dir")
         .to_path_buf();
     std::fs::create_dir_all(&data_dir).expect("failed to create app data dir");
+
+    println!("Wiping {}", db_path.display());
+    wipe_existing_db(&db_path);
 
     let key = db_key::get_or_create_db_key(&data_dir).expect("failed to obtain db key");
     let pool = db::connect(&db_path, &key)
@@ -378,7 +316,7 @@ async fn main() {
         .await
         .expect("variant");
 
-        products::add_barcode(&pool, &variant.id, seed.barcode)
+        products::add_barcode(&pool, &variant.id, &ean13(seed.barcode12))
             .await
             .expect("barcode");
 
@@ -459,7 +397,7 @@ async fn main() {
     // A run of completed sales across the trailing weeks so Orders, Reports,
     // and Analytics all have non-empty data. Some attributed to a customer,
     // some walk-in.
-    for i in 0..24 {
+    for i in 0..30 {
         let (variant_id, price_cents, _cost) = &variant_ids[i % variant_ids.len()];
         let qty = 1 + (i % 3) as i32;
         let customer_id = if i % 3 == 0 {
