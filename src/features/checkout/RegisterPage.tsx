@@ -1,13 +1,15 @@
 import { useRef, useState } from "react";
-import { ScanBarcode, Search } from "lucide-react";
+import { Mic, ScanBarcode, Search } from "lucide-react";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useBarcodeScanner } from "../../hooks/useBarcodeScanner";
+import { useVoiceCapture } from "../../hooks/useVoiceCapture";
 import { CategorySelect } from "../catalog/CategorySelect";
 import { ProductCard } from "../catalog/ProductCard";
 import { useCatalogBrowse, useDefaultStore, useProductSearch } from "../catalog/hooks";
 import { catalogApi } from "../catalog/api";
 import { useCartStore, type CartLineItem } from "../../stores/cartStore";
 import { useAuthStore } from "../../stores/authStore";
+import { useLocaleStore } from "../../stores/localeStore";
 import { useStoreConfig } from "../settings/hooks";
 import { usePageHeader } from "../../stores/pageHeaderStore";
 import { useCustomers } from "../customers/hooks";
@@ -19,6 +21,8 @@ import { SaleCompleteModal } from "./SaleCompleteModal";
 import { InvoiceModal } from "./InvoiceModal";
 import { invoiceDataFromReceipt } from "./invoiceData";
 import { toCartLines, useCartQuote, useCheckout } from "./hooks";
+import { parseVoiceCommand } from "../../lib/voice/parsePhrase";
+import { ScanToast, useScanToast } from "../../components/ui/ScanToast";
 import type { PaymentInput, SaleReceipt } from "../../lib/ipc/bindings";
 import { useT } from "../../i18n/useT";
 
@@ -47,6 +51,8 @@ export function RegisterPage() {
   const { lines, addItem, setQty, removeItem, clear } = useCartStore();
   const quoteQuery = useCartQuote(lines);
   const checkout = useCheckout();
+  const locale = useLocaleStore((s) => s.locale);
+  const { toast, show: showToast } = useScanToast();
 
   async function lookupBarcode(code: string) {
     if (!session || !code.trim()) return;
@@ -61,11 +67,57 @@ export function RegisterPage() {
     return lookupBarcode(query);
   }
 
+  async function handleVoiceTranscript(transcript: string) {
+    if (!session) return;
+    const parsed = parseVoiceCommand(transcript, locale === "km" ? "km" : "en");
+    if (!parsed.productQuery) {
+      showToast(t("checkout.voice.didntCatch", { transcript }), "error");
+      return;
+    }
+
+    const hits = await catalogApi.searchProducts(session.store_id, parsed.productQuery);
+    const hit = hits[0];
+    if (!hit) {
+      showToast(t("checkout.voice.noMatch", { query: parsed.productQuery }), "error");
+      return;
+    }
+
+    const cart = useCartStore.getState();
+    const existingLine = cart.lines.find((l) => l.variantId === hit.variant_id);
+
+    if (parsed.action === "add") {
+      if (existingLine) {
+        cart.setQty(hit.variant_id, existingLine.qty + parsed.qty);
+      } else {
+        cart.addItem(hit);
+        if (parsed.qty > 1) cart.setQty(hit.variant_id, parsed.qty);
+      }
+      showToast(t("checkout.voice.added", { qty: parsed.qty, product: hit.product_name }), "success");
+    } else {
+      if (!existingLine) {
+        showToast(t("checkout.voice.notInCart", { product: hit.product_name }), "info");
+      } else if (parsed.qty >= existingLine.qty) {
+        cart.removeItem(hit.variant_id);
+        showToast(t("checkout.voice.removed", { product: hit.product_name }), "success");
+      } else {
+        cart.setQty(hit.variant_id, existingLine.qty - parsed.qty);
+        showToast(t("checkout.voice.removed", { product: hit.product_name }), "success");
+      }
+    }
+  }
+
   const modalOpen = showTender || receipt !== null;
 
   useBarcodeScanner({
     enabled: !modalOpen,
     onScan: lookupBarcode,
+  });
+
+  const voice = useVoiceCapture({
+    enabled: !modalOpen,
+    lang: locale === "km" ? "km" : "en",
+    onTranscript: handleVoiceTranscript,
+    onError: (message) => showToast(message, "error"),
   });
 
   if (!session) return null;
@@ -95,6 +147,7 @@ export function RegisterPage() {
 
   return (
     <div className="flex h-full flex-col gap-4 p-6">
+      <ScanToast toast={toast} />
       {config.terminalShowShiftTime && <ShiftBar />}
 
       <div className="flex gap-3">
@@ -122,6 +175,29 @@ export function RegisterPage() {
             autoFocus
           />
         </div>
+        <button
+          type="button"
+          title={t("checkout.voice.holdToTalk")}
+          disabled={modalOpen || voice.transcribing}
+          onMouseDown={voice.start}
+          onMouseUp={voice.stop}
+          onMouseLeave={() => voice.recording && voice.stop()}
+          onTouchStart={(e) => {
+            e.preventDefault();
+            voice.start();
+          }}
+          onTouchEnd={(e) => {
+            e.preventDefault();
+            voice.stop();
+          }}
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+            voice.recording
+              ? "animate-pulse border-red-400 bg-red-50 text-red-600"
+              : "border-slate-300 bg-white text-slate-500 hover:border-blue-400 hover:text-blue-600"
+          }`}
+        >
+          <Mic size={16} />
+        </button>
         <CategorySelect storeId={session.store_id} value={categoryId} onChange={setCategoryId} />
       </div>
 
