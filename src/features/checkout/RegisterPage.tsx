@@ -95,7 +95,7 @@ export function RegisterPage() {
 
   return (
     <div className="flex h-full flex-col gap-4 p-6">
-      <ShiftBar />
+      {config.terminalShowShiftTime && <ShiftBar />}
 
       <div className="flex gap-3">
         <div className="relative flex-1">
@@ -180,7 +180,7 @@ export function RegisterPage() {
             customersQuery.data?.find((c) => c.id === customerId)?.name ?? t("checkout.panel.walkInCustomer"),
             session.user.display_name,
           )}
-          storeName={storeQuery.data?.name}
+          store={storeQuery.data}
           onClose={() => setShowInvoice(false)}
         />
       )}

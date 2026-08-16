@@ -1,9 +1,12 @@
 import { useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import type { InvoiceData } from "./invoiceData";
 import { formatInvoiceNumber, formatOrderNumber } from "./orderNumber";
 import { generateInvoicePdf } from "./generateInvoicePdf";
+import { loadStoreLogoForPdf } from "./loadStoreLogo";
 import { printPdf } from "../../lib/printPdf";
 import { useT } from "../../i18n/useT";
+import type { Store } from "../../lib/ipc/bindings";
 
 function formatCents(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
@@ -109,26 +112,32 @@ function ToolbarButton({
 
 export function InvoiceModal({
   data,
-  storeName,
+  store,
   onClose,
 }: {
   data: InvoiceData;
-  storeName: string | undefined;
+  store: Store | undefined;
   onClose: () => void;
 }) {
   const t = useT();
+  const storeName = store?.name;
   const [shareMessage, setShareMessage] = useState<string | null>(null);
   const orderNumber = formatOrderNumber(data.createdAtMillis);
   const invoiceNumber = formatInvoiceNumber(data.createdAtMillis);
 
-  function handleDownload() {
-    const doc = generateInvoicePdf(data, storeName);
+  async function buildPdf() {
+    const logo = store?.logo_path ? await loadStoreLogoForPdf(store.logo_path) : null;
+    return generateInvoicePdf(data, storeName, logo, store?.receipt_footer);
+  }
+
+  async function handleDownload() {
+    const doc = await buildPdf();
     doc.save(`Invoice-${invoiceNumber}.pdf`);
   }
 
   async function handlePrint() {
     try {
-      const doc = generateInvoicePdf(data, storeName);
+      const doc = await buildPdf();
       await printPdf(doc, `Invoice-${invoiceNumber}.pdf`);
     } catch {
       setShareMessage(t("checkout.invoice.unableToPrint"));
@@ -188,9 +197,18 @@ export function InvoiceModal({
 
         <div className="overflow-y-auto">
           <div className="flex items-center justify-between bg-blue-600 px-8 py-6 text-white">
-            <div>
-              <h2 className="text-xl font-bold">{storeName ?? t("sidebar.appName")}</h2>
-              <p className="mt-1 text-sm text-blue-100">{t("checkout.invoice.pointOfSaleReceipt")}</p>
+            <div className="flex items-center gap-3">
+              {store?.logo_path && (
+                <img
+                  src={convertFileSrc(store.logo_path)}
+                  alt=""
+                  className="h-10 w-10 rounded bg-white/10 object-contain"
+                />
+              )}
+              <div>
+                <h2 className="text-xl font-bold">{storeName ?? t("sidebar.appName")}</h2>
+                <p className="mt-1 text-sm text-blue-100">{t("checkout.invoice.pointOfSaleReceipt")}</p>
+              </div>
             </div>
             <div className="text-right">
               <p className="text-2xl font-bold tracking-wide">{t("checkout.invoice.invoiceLabel")}</p>
@@ -299,7 +317,7 @@ export function InvoiceModal({
           </div>
 
           <p className="border-t border-slate-100 px-8 py-4 text-center text-xs text-slate-400">
-            {t("checkout.invoice.thankYou", { store: storeName ?? t("checkout.invoice.usFallback") })}
+            {store?.receipt_footer || t("checkout.invoice.thankYou", { store: storeName ?? t("checkout.invoice.usFallback") })}
           </p>
         </div>
       </div>

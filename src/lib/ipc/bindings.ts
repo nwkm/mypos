@@ -26,6 +26,18 @@ async getDefaultStore() : Promise<Result<Store, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Updates the store profile (name, timezone, address, phone, logo, receipt
+ * footer). Admin-only (`config.manage`).
+ */
+async updateStore(storeId: string, name: string, timezone: string, address: string | null, phone: string | null, logoPath: string | null, receiptFooter: string | null) : Promise<Result<Store, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("update_store", { storeId, name, timezone, address, phone, logoPath, receiptFooter }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async listCategories(storeId: string) : Promise<Result<Category[], string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_categories", { storeId }) };
@@ -658,6 +670,19 @@ async saveProductImage(filename: string, bytes: number[]) : Promise<Result<strin
 }
 },
 /**
+ * Persists an uploaded store logo under the app data directory and returns
+ * the relative path to store on `stores.logo_path`. Admin-only
+ * (`config.manage`), mirroring `save_product_image`.
+ */
+async saveStoreLogo(filename: string, bytes: number[]) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_store_logo", { filename, bytes }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Writes a generated PDF (invoice, barcode label, ...) to a scratch
  * directory and returns its absolute path, so the frontend can hand it to
  * the opener plugin: `window.print()` isn't wired up to a native print
@@ -696,11 +721,17 @@ async updateStoreSetting(storeId: string, key: string, value: string) : Promise<
 }
 },
 /**
- * Suggested filename for a fresh export, e.g. `20260815-143022-global.zip`
- * — computed in Rust so the timestamp format has one source of truth.
+ * Suggested filename for a fresh export, e.g.
+ * `20260815-143022-Main Store.zip` — computed in Rust so the timestamp
+ * format and store-name lookup have one source of truth.
  */
-async suggestedExportFilename() : Promise<string> {
-    return await TAURI_INVOKE("suggested_export_filename");
+async suggestedExportFilename() : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("suggested_export_filename") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 },
 /**
  * Dumps every table to CSV, zipped into `dest_path` (chosen by the admin
@@ -881,7 +912,7 @@ export type Shift = { id: string; store_id: string; terminal_id: string; opened_
  */
 export type StockLevel = { variant_id: string; product_name: string; sku: string; category_name: string | null; qty_on_hand: number; low_stock_threshold: number; cost_cents: number; updated_at: number }
 export type StockMovement = { id: string; store_id: string; variant_id: string; qty_delta: number; reason: string; reference_id: string | null; created_at: number; created_by: string | null }
-export type Store = { id: string; name: string; timezone: string; updated_at: number; version: number; deleted: boolean }
+export type Store = { id: string; name: string; timezone: string; address: string | null; phone: string | null; logo_path: string | null; receipt_footer: string | null; updated_at: number; version: number; deleted: boolean }
 /**
  * A single store-wide config toggle (e.g. `product.show_tax_rate` ->
  * `"true"`/`"false"`). Applies to every user of the store, not per-account.

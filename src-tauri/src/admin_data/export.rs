@@ -24,12 +24,32 @@ pub struct ExportSummary {
 }
 
 /// Returns the suggested filename for a fresh export, e.g.
-/// `20260815-143022-global.zip`.
-pub fn suggested_filename() -> String {
+/// `20260815-143022-Main Store.zip`.
+pub fn suggested_filename(store_name: &str) -> String {
     format!(
-        "{}-global.zip",
-        chrono::Local::now().format("%Y%m%d-%H%M%S")
+        "{}-{}.zip",
+        chrono::Local::now().format("%Y%m%d-%H%M%S"),
+        sanitize_for_filename(store_name)
     )
+}
+
+/// Strips characters that are illegal in filenames on Windows/macOS/Linux
+/// (path separators and Windows-reserved characters) so the store name can
+/// be dropped straight into an export filename.
+fn sanitize_for_filename(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| match c {
+            '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '-',
+            c => c,
+        })
+        .collect();
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() {
+        "store".to_string()
+    } else {
+        trimmed.to_string()
+    }
 }
 
 /// Dumps every table in `tables::TABLES` to a `{table}.csv` entry inside a

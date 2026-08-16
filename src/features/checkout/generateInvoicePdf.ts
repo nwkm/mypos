@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import type { InvoiceData } from "./invoiceData";
 import { formatInvoiceNumber, formatOrderNumber } from "./orderNumber";
+import type { PdfLogo } from "./loadStoreLogo";
 
 function formatCents(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
@@ -20,7 +21,12 @@ const PAGE_WIDTH = 210;
 const MARGIN = 15;
 const RIGHT = PAGE_WIDTH - MARGIN;
 
-export function generateInvoicePdf(data: InvoiceData, storeName: string | undefined): jsPDF {
+export function generateInvoicePdf(
+  data: InvoiceData,
+  storeName: string | undefined,
+  logo?: PdfLogo | null,
+  receiptFooter?: string | null,
+): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const orderNumber = formatOrderNumber(data.createdAtMillis);
   const invoiceNumber = formatInvoiceNumber(data.createdAtMillis);
@@ -28,13 +34,17 @@ export function generateInvoicePdf(data: InvoiceData, storeName: string | undefi
   // Header band
   doc.setFillColor(37, 99, 235);
   doc.rect(0, 0, PAGE_WIDTH, 32, "F");
+  const textX = logo ? MARGIN + logo.width + 4 : MARGIN;
+  if (logo) {
+    doc.addImage(logo.dataUrl, logo.format, MARGIN, 16 - logo.height / 2, logo.width, logo.height);
+  }
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
-  doc.text(storeName ?? "POS System", MARGIN, 15);
+  doc.text(storeName ?? "POS System", textX, 15);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
-  doc.text("Point of sale receipt", MARGIN, 21);
+  doc.text("Point of sale receipt", textX, 21);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
@@ -170,7 +180,7 @@ export function generateInvoicePdf(data: InvoiceData, storeName: string | undefi
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(148, 163, 184);
-  doc.text(`Thank you for shopping with ${storeName ?? "us"}!`, PAGE_WIDTH / 2, footerY, {
+  doc.text(receiptFooter || `Thank you for shopping with ${storeName ?? "us"}!`, PAGE_WIDTH / 2, footerY, {
     align: "center",
   });
 

@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { useDefaultStore } from "../catalog/hooks";
 import type { User } from "../../lib/ipc/bindings";
 import { useEnsureDefaultAdmin, useLogin, useLoginCandidates } from "./hooks";
@@ -48,9 +49,19 @@ export function LoginPage() {
     return <p className="p-6 text-slate-500">{t("auth.login.loading")}</p>;
   }
 
+  const store = storeQuery.data;
+
   if (!selected) {
     return (
       <div className="mx-auto flex max-w-md flex-col gap-4 p-6">
+        {store?.logo_path && (
+          <img
+            src={convertFileSrc(store.logo_path)}
+            alt={store.name}
+            className="mx-auto h-16 w-16 rounded-lg object-contain"
+          />
+        )}
+        {store?.name && <p className="text-center text-sm font-medium text-slate-500">{store.name}</p>}
         <h1 className="text-center text-2xl font-semibold text-slate-900">{t("auth.login.whosClockingIn")}</h1>
         <div className="grid grid-cols-2 gap-3">
           {(candidatesQuery.data ?? []).map((user) => (

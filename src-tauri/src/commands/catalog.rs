@@ -17,6 +17,36 @@ pub async fn get_default_store(state: State<'_, AppState>) -> Result<Store, Stri
         .map_err(|e| e.to_string())
 }
 
+/// Updates the store profile (name, timezone, address, phone, logo, receipt
+/// footer). Admin-only (`config.manage`).
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+#[specta::specta]
+pub async fn update_store(
+    state: State<'_, AppState>,
+    store_id: String,
+    name: String,
+    timezone: String,
+    address: Option<String>,
+    phone: Option<String>,
+    logo_path: Option<String>,
+    receipt_footer: Option<String>,
+) -> Result<Store, String> {
+    require_permission(&state, "config.manage")?;
+    stores::update(
+        &state.db,
+        &store_id,
+        &name,
+        &timezone,
+        address.as_deref(),
+        phone.as_deref(),
+        logo_path.as_deref(),
+        receipt_footer.as_deref(),
+    )
+    .await
+    .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn list_categories(

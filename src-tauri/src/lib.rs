@@ -22,6 +22,7 @@ pub fn run() {
     let specta_builder = Builder::<tauri::Wry>::new().commands(collect_commands![
         commands::system::health_check,
         commands::catalog::get_default_store,
+        commands::catalog::update_store,
         commands::catalog::list_categories,
         commands::catalog::create_category,
         commands::catalog::update_category,
@@ -91,6 +92,7 @@ pub fn run() {
         commands::reports::sales_report,
         commands::reports::analytics_report,
         commands::media::save_product_image,
+        commands::media::save_store_logo,
         commands::media::save_temp_pdf,
         commands::settings::list_store_settings,
         commands::settings::update_store_setting,

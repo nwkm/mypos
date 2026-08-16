@@ -22,7 +22,7 @@
       "csp": null,
       "assetProtocol": {
         "enable": true,
-        "scope": ["$APPDATA/product_images/*"]
+        "scope": ["$APPDATA/product_images/*", "$APPDATA/store_logo/*"]
       }
     }
   },

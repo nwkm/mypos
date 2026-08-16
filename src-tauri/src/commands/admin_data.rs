@@ -8,12 +8,16 @@ use tauri::{AppHandle, Manager, State};
 
 const DATA_ADMIN: &str = "data.admin";
 
-/// Suggested filename for a fresh export, e.g. `20260815-143022-global.zip`
-/// — computed in Rust so the timestamp format has one source of truth.
+/// Suggested filename for a fresh export, e.g.
+/// `20260815-143022-Main Store.zip` — computed in Rust so the timestamp
+/// format and store-name lookup have one source of truth.
 #[tauri::command]
 #[specta::specta]
-pub fn suggested_export_filename() -> String {
-    export::suggested_filename()
+pub async fn suggested_export_filename(state: State<'_, AppState>) -> Result<String, String> {
+    let store = stores::get_or_create_default(&state.db)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(export::suggested_filename(&store.name))
 }
 
 /// Dumps every table to CSV, zipped into `dest_path` (chosen by the admin

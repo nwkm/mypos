@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "../../stores/authStore";
-import { adminDataApi, settingsApi } from "./api";
+import { adminDataApi, settingsApi, storeProfileApi } from "./api";
 
 export function useStoreSettings(storeId: string | undefined) {
   return useQuery({
@@ -25,6 +25,7 @@ export interface StoreConfig {
   productShowActiveColumn: boolean;
   terminalShowCardPayment: boolean;
   terminalShowTax: boolean;
+  terminalShowShiftTime: boolean;
   customersShowLoyalty: boolean;
   customersShowEmail: boolean;
 }
@@ -43,6 +44,7 @@ export function useStoreConfig(): StoreConfig {
     productShowActiveColumn: shown("product.show_active_column"),
     terminalShowCardPayment: shown("terminal.show_card_payment"),
     terminalShowTax: shown("terminal.show_tax"),
+    terminalShowShiftTime: shown("terminal.show_shift_time"),
     customersShowLoyalty: shown("customers.show_loyalty"),
     customersShowEmail: shown("customers.show_email"),
   };
@@ -65,4 +67,19 @@ export function useImportAllData() {
 
 export function useSyncToSupabase() {
   return useMutation({ mutationFn: () => adminDataApi.syncToSupabase() });
+}
+
+export function useUpdateStore() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: storeProfileApi.update,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["store", "default"] }),
+  });
+}
+
+export function useSaveStoreLogo() {
+  return useMutation({
+    mutationFn: (input: { filename: string; bytes: number[] }) =>
+      storeProfileApi.saveLogo(input.filename, input.bytes),
+  });
 }
