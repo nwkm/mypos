@@ -5,7 +5,6 @@ pub mod domain;
 pub mod security;
 pub mod services;
 pub mod session;
-pub mod voice;
 
 use db::DbPool;
 use session::Session;
@@ -103,7 +102,6 @@ pub fn run() {
         commands::admin_data::import_all_data,
         commands::admin_data::relaunch_app,
         commands::admin_data::sync_to_supabase,
-        commands::voice::transcribe_voice,
     ]);
 
     #[cfg(debug_assertions)]

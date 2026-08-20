@@ -796,21 +796,6 @@ async syncToSupabase() : Promise<Result<SyncSummary, string>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
-},
-/**
- * Transcribes a push-to-talk voice clip (16kHz mono f32 PCM, resampled by
- * the frontend) into text using the offline whisper model at
- * `<app_data_dir>/models/whisper.bin`. `lang` is `"en"` or `"km"`, derived
- * from the current UI locale. Open to any logged-in session — same bar as
- * browsing the catalog, since this doesn't touch the database.
- */
-async transcribeVoice(samples: number[], lang: string) : Promise<Result<string, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("transcribe_voice", { samples, lang }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
 }
 }
 

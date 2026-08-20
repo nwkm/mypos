@@ -12,4 +12,3 @@ pub mod settings;
 pub mod shifts;
 pub mod suppliers;
 pub mod system;
-pub mod voice;

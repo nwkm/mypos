@@ -8,8 +8,4 @@ export const checkoutApi = {
   checkoutSale: (request: CheckoutRequest) => unwrap(commands.checkoutSale(request)),
 };
 
-export const voiceApi = {
-  transcribe: (samples: number[], lang: string) => unwrap(commands.transcribeVoice(samples, lang)),
-};
-
 export type { CartLine, PaymentInput };

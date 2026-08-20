@@ -57,10 +57,6 @@ tauri-plugin-dialog = "2"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures-util = "0.3"
 bytes = "1"
-# Offline speech-to-text for voice cart entry (English/Khmer). Requires a
-# ggml model file dropped in at <app_data_dir>/models/whisper.bin — not
-# bundled with the app; see src-tauri/src/voice/mod.rs.
-whisper-rs = { version = "0.13", default-features = false }
 
 [dev-dependencies]
 tempfile = "3"

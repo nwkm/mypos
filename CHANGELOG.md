@@ -53,6 +53,12 @@
   - `reports::sales_summary` uses snapshot cost, not live variant cost.
 - **Database**: Migration `0004_cost_lots.sql` adds schema. No data loss; existing products default to manual cost fallback.
 
+### Removed
+
+#### Offline Voice-Controlled Cart Entry
+- Reverted the push-to-talk voice input added on the Terminal page (hold a mic button, speak "add 3 milk", etc.). Offline speech-to-text via `whisper-rs` added a heavy native dependency and required an admin-provided model file (`<app_data_dir>/models/whisper.bin`) that wasn't part of a supported rollout path.
+- Removes the `voice` backend module and `transcribe_voice` command, the `whisper-rs` dependency, the frontend `useVoiceCapture`/`parseVoiceCommand`/`resample` helpers, the mic button and handler in `RegisterPage`, and the macOS microphone entitlement/usage description (`Entitlements.plist`, `Info.plist`).
+
 ### Implementation Details
 
 See `/src-tauri/src/db/repositories/cost_lots.rs` for the FIFO consumption logic, and `/src/features/catalog/ProductForm.tsx` for the cost-lots UI panel.
