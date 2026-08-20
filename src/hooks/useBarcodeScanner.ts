@@ -6,7 +6,7 @@ export interface UseBarcodeScannerOptions {
   idleMs?: number;
 }
 
-export function useBarcodeScanner({ enabled, onScan, idleMs = 80 }: UseBarcodeScannerOptions): void {
+export function useBarcodeScanner({ enabled, onScan, idleMs = 300 }: UseBarcodeScannerOptions): void {
   const onScanRef = useRef(onScan);
 
   useEffect(() => {

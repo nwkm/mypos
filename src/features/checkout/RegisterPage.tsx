@@ -48,14 +48,18 @@ export function RegisterPage() {
   const { lines, addItem, setQty, removeItem, clear } = useCartStore();
   const quoteQuery = useCartQuote(lines);
   const checkout = useCheckout();
-  const { toast } = useScanToast();
+  const { toast, show: showToast } = useScanToast();
 
   async function lookupBarcode(code: string) {
     if (!session || !code.trim()) return;
-    const hit = await catalogApi.findByBarcode(session.store_id, code.trim());
+    const trimmed = code.trim();
+    const hit = await catalogApi.findByBarcode(session.store_id, trimmed);
+    setQuery("");
     if (hit) {
       addItem(hit);
-      setQuery("");
+      showToast(t("checkout.register.scanAdded", { name: hit.product_name }), "success");
+    } else {
+      showToast(t("checkout.register.scanNotFound", { code: trimmed }), "info");
     }
   }
 
@@ -122,7 +126,6 @@ export function RegisterPage() {
             }}
             placeholder={t("checkout.register.searchPlaceholder")}
             className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-14 pr-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            autoFocus
           />
         </div>
         <CategorySelect storeId={session.store_id} value={categoryId} onChange={setCategoryId} />

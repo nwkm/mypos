@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+
+#### Barcode Scanning
+- **UPC-A/EAN-13 fallback**: Scanning a barcode now also matches the code with a leading zero added or stripped, so UPC-A codes registered as their 13-digit EAN form (or vice versa) still find the product.
+- **Scanner timing**: Raised the scanner's idle threshold from 80ms to 300ms to reduce false negatives from slower hardware.
+- **Register feedback**: Scanning now clears the search field immediately and shows a toast confirming the item added, or that the code wasn't found, instead of silently doing nothing on a miss.
+
 ### Added
 
 #### Data Backup, Restore & Supabase Sync

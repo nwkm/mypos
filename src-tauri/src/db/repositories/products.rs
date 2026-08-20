@@ -534,6 +534,18 @@ pub async fn find_by_barcode(
     store_id: &str,
     code: &str,
 ) -> Result<Option<ProductSearchResult>, sqlx::Error> {
+    // Some scanners transmit EAN-13 codes that start with '0' as their 12-digit
+    // UPC-A equivalent, dropping the leading zero. Also match the other form so
+    // scans work regardless of how the code was registered.
+    let is_digits = code.chars().all(|c| c.is_ascii_digit());
+    let alt_code = if is_digits && code.len() == 12 {
+        format!("0{code}")
+    } else if is_digits && code.len() == 13 && code.starts_with('0') {
+        code[1..].to_string()
+    } else {
+        code.to_string()
+    };
+
     sqlx::query_as::<_, ProductSearchResult>(
         "SELECT
             v.id AS variant_id,
@@ -550,13 +562,14 @@ pub async fn find_by_barcode(
          JOIN products p ON p.id = v.product_id
          LEFT JOIN categories c ON c.id = p.category_id
          LEFT JOIN stock_levels sl ON sl.variant_id = v.id AND sl.store_id = ?
-         WHERE b.code = ? AND b.deleted = 0 AND p.store_id = ? AND v.deleted = 0 AND p.deleted = 0
+         WHERE (b.code = ? OR b.code = ?) AND b.deleted = 0 AND p.store_id = ? AND v.deleted = 0 AND p.deleted = 0
          LIMIT 1",
     )
     .bind(store_id)
     .bind(now_millis())
     .bind(store_id)
     .bind(code)
+    .bind(alt_code)
     .bind(store_id)
     .fetch_optional(pool)
     .await
