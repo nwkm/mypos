@@ -17,7 +17,7 @@ export function CurrentSalePanel({
   customers,
   customerId,
   onCustomerChange,
-  showTax = true,
+  taxRatePct = 0,
   showCard = true,
 }: {
   lines: CartLineItem[];
@@ -29,10 +29,11 @@ export function CurrentSalePanel({
   customers?: CustomerWithStats[];
   customerId?: string | null;
   onCustomerChange?: (customerId: string | null) => void;
-  showTax?: boolean;
+  taxRatePct?: number;
   showCard?: boolean;
 }) {
   const t = useT();
+  const hasTax = taxRatePct > 0;
   return (
     <aside className="flex h-full min-h-0 flex-col rounded-lg border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
@@ -115,15 +116,17 @@ export function CurrentSalePanel({
       </div>
 
       <div className="border-t border-slate-200 px-4 py-3">
-        <div className="flex justify-between text-sm text-slate-500">
-          <span>{t("checkout.panel.subtotal")}</span>
-          <span>{quote ? formatCents(quote.subtotal_cents) : "—"}</span>
-        </div>
-        {showTax && (
-          <div className="mt-1 flex justify-between text-sm text-slate-500">
-            <span>{t("checkout.panel.tax")}</span>
-            <span>{quote ? formatCents(quote.tax_cents) : "—"}</span>
-          </div>
+        {hasTax && (
+          <>
+            <div className="flex justify-between text-sm text-slate-500">
+              <span>{t("checkout.panel.subtotal")}</span>
+              <span>{quote ? formatCents(quote.subtotal_cents) : "—"}</span>
+            </div>
+            <div className="mt-1 flex justify-between text-sm text-slate-500">
+              <span>{t("checkout.panel.tax")}</span>
+              <span>{quote ? formatCents(quote.tax_cents) : "—"}</span>
+            </div>
+          </>
         )}
         <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
           <span>{t("checkout.panel.total")}</span>

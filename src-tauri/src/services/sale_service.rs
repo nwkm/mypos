@@ -1,9 +1,7 @@
 use crate::db::models::{SaleReceipt, User};
-use crate::db::repositories::{audit, cost_lots, inventory, outbox, sales};
+use crate::db::repositories::{audit, cost_lots, inventory, outbox, sales, settings};
 use crate::db::DbPool;
-use crate::domain::{
-    price_line, settle_tender, Discount, LinePricing, Money, TaxRateBps, Tender, TenderError,
-};
+use crate::domain::{price_line, settle_tender, Discount, LinePricing, Money, Tender, TenderError};
 use serde_json::json;
 use sqlx::{Sqlite, Transaction};
 
@@ -62,46 +60,46 @@ pub enum CheckoutError {
     Db(#[from] sqlx::Error),
 }
 
-const TAX_RATE_QUERY: &str = "SELECT tr.rate_bps
+const VARIANT_IN_STORE_QUERY: &str = "SELECT 1
      FROM product_variants v
      JOIN products p ON p.id = v.product_id
-     LEFT JOIN tax_rates tr ON tr.id = p.tax_rate_id
      WHERE v.id = ? AND p.store_id = ? AND v.deleted = 0 AND p.deleted = 0";
 
-/// Looks up the tax rate in effect for a variant's product, scoped to the
-/// selling store (so a variant from another store can't be rung up here).
-async fn tax_rate_for_variant(
+/// Confirms a variant belongs to the selling store (so a variant from
+/// another store can't be rung up here).
+async fn check_variant_in_store(
     tx: &mut Transaction<'_, Sqlite>,
     store_id: &str,
     variant_id: &str,
-) -> Result<TaxRateBps, CheckoutError> {
-    let row: Option<(Option<i32>,)> = sqlx::query_as(TAX_RATE_QUERY)
+) -> Result<(), CheckoutError> {
+    let row: Option<(i32,)> = sqlx::query_as(VARIANT_IN_STORE_QUERY)
         .bind(variant_id)
         .bind(store_id)
         .fetch_optional(&mut **tx)
         .await?;
 
     match row {
-        Some((rate_bps,)) => Ok(TaxRateBps(rate_bps.unwrap_or(0))),
+        Some(_) => Ok(()),
         None => Err(CheckoutError::VariantNotFound(variant_id.to_string())),
     }
 }
 
-/// Read-only counterpart of `tax_rate_for_variant` for pricing a cart before
-/// checkout (e.g. to show the register an accurate total to tender against).
-async fn tax_rate_for_variant_readonly(
+/// Read-only counterpart of `check_variant_in_store` for pricing a cart
+/// before checkout (e.g. to show the register an accurate total to tender
+/// against).
+async fn check_variant_in_store_readonly(
     pool: &DbPool,
     store_id: &str,
     variant_id: &str,
-) -> Result<TaxRateBps, CheckoutError> {
-    let row: Option<(Option<i32>,)> = sqlx::query_as(TAX_RATE_QUERY)
+) -> Result<(), CheckoutError> {
+    let row: Option<(i32,)> = sqlx::query_as(VARIANT_IN_STORE_QUERY)
         .bind(variant_id)
         .bind(store_id)
         .fetch_optional(pool)
         .await?;
 
     match row {
-        Some((rate_bps,)) => Ok(TaxRateBps(rate_bps.unwrap_or(0))),
+        Some(_) => Ok(()),
         None => Err(CheckoutError::VariantNotFound(variant_id.to_string())),
     }
 }
@@ -120,8 +118,10 @@ pub async fn quote_cart(
         total_cents: 0,
     };
 
+    let tax_rate = settings::tax_rate_bps(pool, store_id).await?;
+
     for line in lines {
-        let tax_rate = tax_rate_for_variant_readonly(pool, store_id, &line.variant_id).await?;
+        check_variant_in_store_readonly(pool, store_id, &line.variant_id).await?;
         let pricing: LinePricing = price_line(
             line.qty,
             Money::cents(line.unit_price_cents),
@@ -138,7 +138,7 @@ pub async fn quote_cart(
 }
 
 /// Rings up a sale in a single SQLite transaction: prices every line
-/// (tax resolved server-side from the product's tax rate), validates the
+/// (tax resolved from the store's configured tax rate), validates the
 /// tender covers the total, then atomically writes the sale header, lines,
 /// payments, inventory ledger movements, outbox entry, and audit log.
 ///
@@ -164,6 +164,8 @@ pub async fn checkout(pool: &DbPool, input: CheckoutInput) -> Result<SaleReceipt
 
     let mut tx = pool.begin().await?;
 
+    let tax_rate = settings::tax_rate_bps(&mut *tx, &input.store_id).await?;
+
     let mut subtotal = Money::ZERO;
     let mut discount_total = Money::ZERO;
     let mut tax_total = Money::ZERO;
@@ -171,7 +173,7 @@ pub async fn checkout(pool: &DbPool, input: CheckoutInput) -> Result<SaleReceipt
     let mut priced_lines = Vec::with_capacity(input.lines.len());
 
     for line in &input.lines {
-        let tax_rate = tax_rate_for_variant(&mut tx, &input.store_id, &line.variant_id).await?;
+        check_variant_in_store(&mut tx, &input.store_id, &line.variant_id).await?;
         let pricing = price_line(
             line.qty,
             Money::cents(line.unit_price_cents),

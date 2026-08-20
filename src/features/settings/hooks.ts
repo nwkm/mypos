@@ -24,7 +24,7 @@ export interface StoreConfig {
   productShowDescription: boolean;
   productShowActiveColumn: boolean;
   terminalShowCardPayment: boolean;
-  terminalShowTax: boolean;
+  terminalTaxRatePct: number;
   terminalShowShiftTime: boolean;
   customersShowLoyalty: boolean;
   customersShowEmail: boolean;
@@ -38,12 +38,15 @@ export function useStoreConfig(): StoreConfig {
   const values = new Map((settingsQuery.data ?? []).map((s) => [s.key, s.value]));
   const shown = (key: string) => values.get(key) !== "false";
 
+  const rawTaxRate = Number(values.get("terminal.tax_rate_pct") ?? "0");
+  const terminalTaxRatePct = Number.isFinite(rawTaxRate) ? Math.min(100, Math.max(0, rawTaxRate)) : 0;
+
   return {
     productShowTaxRate: shown("product.show_tax_rate"),
     productShowDescription: shown("product.show_description"),
     productShowActiveColumn: shown("product.show_active_column"),
     terminalShowCardPayment: shown("terminal.show_card_payment"),
-    terminalShowTax: shown("terminal.show_tax"),
+    terminalTaxRatePct,
     terminalShowShiftTime: shown("terminal.show_shift_time"),
     customersShowLoyalty: shown("customers.show_loyalty"),
     customersShowEmail: shown("customers.show_email"),

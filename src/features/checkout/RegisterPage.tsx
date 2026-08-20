@@ -154,7 +154,7 @@ export function RegisterPage() {
           customers={customersQuery.data}
           customerId={customerId}
           onCustomerChange={setCustomerId}
-          showTax={config.terminalShowTax}
+          taxRatePct={config.terminalTaxRatePct}
           showCard={config.terminalShowCardPayment}
         />
       </div>

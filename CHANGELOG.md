@@ -9,6 +9,14 @@
 - **Scanner timing**: Raised the scanner's idle threshold from 80ms to 300ms to reduce false negatives from slower hardware.
 - **Register feedback**: Scanning now clears the search field immediately and shows a toast confirming the item added, or that the code wasn't found, instead of silently doing nothing on a miss.
 
+### Changed
+
+#### Terminal Tax Rate
+- **Configuration page**: The Terminal section's "Show tax" toggle is replaced with a numeric "Tax rate (%)" field (0-100, default 0). This store-wide rate now drives checkout tax calculation directly, replacing the per-product `tax_rate_id` lookup that previously priced each cart line — checkout and order-line edits both price every line at the store's single configured rate.
+- **Register display**: When the store's tax rate is 0%, the register's cart panel shows only the Total line (Subtotal and Tax are omitted, since they're equal to Total/zero). Any nonzero rate shows Subtotal, Tax, and Total as before.
+- **Backend**: New `settings::tax_rate_bps()` reads and clamps (0-100) the `terminal.tax_rate_pct` setting, used by `sale_service::{quote_cart, checkout}` and `orders::update_line`. `update_store_setting` validates the value is a number in range before saving.
+- **Tests**: New `tests/settings.rs` covers `tax_rate_bps` (default, conversion, clamping, unparsable input, per-store scoping) and unit tests for the command-level range validation; `CurrentSalePanel.test.tsx`/`ConfigurationPage.test.tsx` cover the register's tax-row visibility and the Configuration page's clamp-on-blur behavior.
+
 ### Added
 
 #### Data Backup, Restore & Supabase Sync

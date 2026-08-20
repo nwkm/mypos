@@ -37,7 +37,6 @@ const SECTIONS: { title: TKey; toggles: { key: string; label: TKey }[] }[] = [
     title: "settings.section.terminal",
     toggles: [
       { key: "terminal.show_card_payment", label: "settings.toggle.terminalShowCardPayment" },
-      { key: "terminal.show_tax", label: "settings.toggle.terminalShowTax" },
       { key: "terminal.show_shift_time", label: "settings.toggle.terminalShowShiftTime" },
     ],
   },
@@ -68,6 +67,7 @@ export function ConfigurationPage() {
   const saveStoreLogo = useSaveStoreLogo();
   const [importZipPath, setImportZipPath] = useState<string | null>(null);
   const [importPreflight, setImportPreflight] = useState<ImportPreflight | null>(null);
+  const [taxRateInput, setTaxRateInput] = useState("0");
 
   const store = defaultStoreQuery.data;
   const [profileForm, setProfileForm] = useState({
@@ -104,6 +104,12 @@ export function ConfigurationPage() {
     };
   }, [logoFile, logoPreviewUrl]);
 
+  useEffect(() => {
+    if (!settingsQuery.data) return;
+    const raw = settingsQuery.data.find((s) => s.key === "terminal.tax_rate_pct")?.value ?? "0";
+    setTaxRateInput(raw);
+  }, [settingsQuery.data]);
+
   if (!session || !allowed) return null;
 
   const canManageData = session.role.permissions.includes("data.admin");
@@ -114,6 +120,18 @@ export function ConfigurationPage() {
   async function handleToggle(key: string, next: boolean) {
     try {
       await updateSetting.mutateAsync({ key, value: String(next) });
+      showToast(t("settings.saved"), "success");
+    } catch {
+      showToast(t("settings.saveFailed"), "error");
+    }
+  }
+
+  async function handleTaxRateBlur() {
+    const parsed = Number(taxRateInput);
+    const clamped = Number.isFinite(parsed) ? Math.min(100, Math.max(0, parsed)) : 0;
+    setTaxRateInput(String(clamped));
+    try {
+      await updateSetting.mutateAsync({ key: "terminal.tax_rate_pct", value: String(clamped) });
       showToast(t("settings.saved"), "success");
     } catch {
       showToast(t("settings.saveFailed"), "error");
@@ -310,6 +328,24 @@ export function ConfigurationPage() {
                         <Toggle checked={isShown(toggle.key)} onChange={(next) => handleToggle(toggle.key, next)} />
                       </div>
                     ))}
+                    {section.title === "settings.section.terminal" && (
+                      <div className="flex items-center justify-between py-2">
+                        <span className="text-sm font-medium text-slate-700">{t("settings.terminal.taxRate")}</span>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step="0.01"
+                            value={taxRateInput}
+                            onChange={(e) => setTaxRateInput(e.target.value)}
+                            onBlur={handleTaxRateBlur}
+                            className="w-20 rounded border border-slate-300 px-2 py-1 text-right text-sm text-slate-700"
+                          />
+                          <span className="text-sm text-slate-500">%</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}

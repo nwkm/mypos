@@ -1,7 +1,7 @@
 use crate::db::models::{OrderDetail, OrderLine, OrderSummary, Payment, Sale};
-use crate::db::repositories::{cost_lots, inventory};
+use crate::db::repositories::{cost_lots, inventory, settings};
 use crate::db::DbPool;
-use crate::domain::{Money, TaxRateBps};
+use crate::domain::Money;
 
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateLineError {
@@ -184,12 +184,6 @@ pub async fn find_detail(pool: &DbPool, sale_id: &str) -> Result<Option<OrderDet
     }))
 }
 
-const TAX_RATE_QUERY: &str = "SELECT tr.rate_bps
-     FROM product_variants v
-     JOIN products p ON p.id = v.product_id
-     LEFT JOIN tax_rates tr ON tr.id = p.tax_rate_id
-     WHERE v.id = ?";
-
 /// Edits a sale line's qty/price after checkout — the Order Detail page's
 /// inline qty/price editor. Recomputes that line's tax/total, reconciles
 /// inventory and FIFO cost lots against any qty change, re-sums the sale's
@@ -238,12 +232,7 @@ pub async fn update_line(
     let new_qty = qty.unwrap_or(old_qty);
     let new_price = unit_price_cents.unwrap_or(old_price);
 
-    let rate_bps: Option<i32> = sqlx::query_scalar(TAX_RATE_QUERY)
-        .bind(&variant_id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .flatten();
-    let tax_rate = TaxRateBps(rate_bps.unwrap_or(0));
+    let tax_rate = settings::tax_rate_bps(&mut *tx, &store_id).await?;
 
     let gross = Money::cents(new_qty as i64 * new_price);
     let discount = Money::cents(discount_cents.min(gross.as_cents()));

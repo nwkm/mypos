@@ -1,4 +1,4 @@
-use pos_lib::db::repositories::{inventory, products, stores, tax_rates};
+use pos_lib::db::repositories::{inventory, products, settings, stores, tax_rates};
 use pos_lib::db::{self, DbPool};
 use pos_lib::services::sale_service::{self, CartLine, CheckoutError, CheckoutInput, PaymentInput};
 
@@ -34,6 +34,15 @@ async fn seed(pool: &DbPool, price_cents: i64, tax_rate_bps: i32) -> Fixture {
     let tax_rate = tax_rates::create(pool, &store.id, "Standard", tax_rate_bps)
         .await
         .expect("tax rate");
+
+    settings::set(
+        pool,
+        &store.id,
+        settings::TAX_RATE_PCT_KEY,
+        &(tax_rate_bps as f64 / 100.0).to_string(),
+    )
+    .await
+    .expect("tax rate setting");
 
     let product = products::create_product(
         pool,
