@@ -17,10 +17,7 @@ pub struct SyncSummary {
 /// intentionally has no foreign keys — it's a reporting snapshot, not a
 /// live transactional replica, which avoids needing strict insert
 /// ordering/deferred constraints here.
-pub async fn push_to_neon(
-    pool: &DbPool,
-    cfg: &NeonConfig,
-) -> Result<SyncSummary, AdminDataError> {
+pub async fn push_to_neon(pool: &DbPool, cfg: &NeonConfig) -> Result<SyncSummary, AdminDataError> {
     let mut pg_client = connect_postgres(&cfg.connection_string).await?;
     let pg_tx = pg_client.transaction().await?;
 
@@ -84,7 +81,9 @@ fn build_create_table_ddl(table: &str, columns: &[csvgen::ColumnDef]) -> String 
 }
 
 /// Neon's Postgres endpoint requires TLS.
-async fn connect_postgres(connection_string: &str) -> Result<tokio_postgres::Client, AdminDataError> {
+async fn connect_postgres(
+    connection_string: &str,
+) -> Result<tokio_postgres::Client, AdminDataError> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     let tls_config = rustls::ClientConfig::builder()
