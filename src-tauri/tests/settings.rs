@@ -13,7 +13,9 @@ async fn tax_rate_bps_defaults_to_zero_when_unset() {
     let (pool, _dir) = test_db().await;
     let store = stores::get_or_create_default(&pool).await.expect("store");
 
-    let rate = settings::tax_rate_bps(&pool, &store.id).await.expect("tax rate");
+    let rate = settings::tax_rate_bps(&pool, &store.id)
+        .await
+        .expect("tax rate");
 
     assert_eq!(rate.0, 0);
 }
@@ -27,7 +29,9 @@ async fn tax_rate_bps_converts_a_configured_percentage() {
         .await
         .expect("set tax rate");
 
-    let rate = settings::tax_rate_bps(&pool, &store.id).await.expect("tax rate");
+    let rate = settings::tax_rate_bps(&pool, &store.id)
+        .await
+        .expect("tax rate");
 
     assert_eq!(rate.0, 825);
 }
@@ -41,7 +45,9 @@ async fn tax_rate_bps_clamps_values_above_100_percent() {
         .await
         .expect("set tax rate");
 
-    let rate = settings::tax_rate_bps(&pool, &store.id).await.expect("tax rate");
+    let rate = settings::tax_rate_bps(&pool, &store.id)
+        .await
+        .expect("tax rate");
 
     assert_eq!(rate.0, 10_000); // 100%
 }
@@ -55,7 +61,9 @@ async fn tax_rate_bps_clamps_negative_values_to_zero() {
         .await
         .expect("set tax rate");
 
-    let rate = settings::tax_rate_bps(&pool, &store.id).await.expect("tax rate");
+    let rate = settings::tax_rate_bps(&pool, &store.id)
+        .await
+        .expect("tax rate");
 
     assert_eq!(rate.0, 0);
 }
@@ -69,7 +77,9 @@ async fn tax_rate_bps_falls_back_to_zero_for_unparsable_values() {
         .await
         .expect("set tax rate");
 
-    let rate = settings::tax_rate_bps(&pool, &store.id).await.expect("tax rate");
+    let rate = settings::tax_rate_bps(&pool, &store.id)
+        .await
+        .expect("tax rate");
 
     assert_eq!(rate.0, 0);
 }
@@ -84,8 +94,12 @@ async fn tax_rate_bps_is_scoped_per_store() {
         .await
         .expect("set tax rate for store a");
 
-    let rate_a = settings::tax_rate_bps(&pool, &store_a.id).await.expect("tax rate a");
-    let rate_b = settings::tax_rate_bps(&pool, &store_b_id).await.expect("tax rate b");
+    let rate_a = settings::tax_rate_bps(&pool, &store_a.id)
+        .await
+        .expect("tax rate a");
+    let rate_b = settings::tax_rate_bps(&pool, &store_b_id)
+        .await
+        .expect("tax rate b");
 
     assert_eq!(rate_a.0, 1000);
     assert_eq!(rate_b.0, 0);

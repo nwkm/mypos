@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { save, open } from "@tauri-apps/plugin-dialog";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useAuthStore } from "../../stores/authStore";
@@ -76,25 +76,26 @@ export function ConfigurationPage() {
     phone: "",
     receiptFooter: "",
   });
+  const [loadedStoreId, setLoadedStoreId] = useState<string | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!store) return;
+  if (store && store.id !== loadedStoreId) {
+    setLoadedStoreId(store.id);
     setProfileForm({
       name: store.name,
       address: store.address ?? "",
       phone: store.phone ?? "",
       receiptFooter: store.receipt_footer ?? "",
     });
-  }, [store]);
+  }
 
-  const logoPreviewUrl = useMemo(() => {
-    if (logoFile) return URL.createObjectURL(logoFile);
-    if (store?.logo_path) return convertFileSrc(store.logo_path);
-    return null;
-  }, [logoFile, store?.logo_path]);
+  const logoPreviewUrl = logoFile
+    ? URL.createObjectURL(logoFile)
+    : store?.logo_path
+      ? convertFileSrc(store.logo_path)
+      : null;
 
   useEffect(() => {
     if (!logoFile) return;
@@ -104,11 +105,12 @@ export function ConfigurationPage() {
     };
   }, [logoFile, logoPreviewUrl]);
 
-  useEffect(() => {
-    if (!settingsQuery.data) return;
+  const [loadedSettingsData, setLoadedSettingsData] = useState(settingsQuery.data);
+  if (settingsQuery.data && settingsQuery.data !== loadedSettingsData) {
+    setLoadedSettingsData(settingsQuery.data);
     const raw = settingsQuery.data.find((s) => s.key === "terminal.tax_rate_pct")?.value ?? "0";
     setTaxRateInput(raw);
-  }, [settingsQuery.data]);
+  }
 
   if (!session || !allowed) return null;
 
