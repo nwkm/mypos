@@ -101,7 +101,7 @@ pub fn run() {
         commands::admin_data::preview_import_zip,
         commands::admin_data::import_all_data,
         commands::admin_data::relaunch_app,
-        commands::admin_data::sync_to_supabase,
+        commands::admin_data::sync_to_neon,
     ]);
 
     #[cfg(debug_assertions)]

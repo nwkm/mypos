@@ -1,8 +1,8 @@
-# Data Backup, Restore & Supabase Sync Guide
+# Data Backup, Restore & Neon Sync Guide
 
 This guide explains the three data-management actions on the admin
 **Configuration** page: exporting a full backup, restoring (replacing) the
-database from a backup, and pushing a snapshot to an external Supabase
+database from a backup, and pushing a snapshot to an external Neon
 Postgres database.
 
 All three require the `data.admin` permission (Admin role only).
@@ -51,52 +51,51 @@ at:
 To roll back, close the app, copy that file (and its `-wal`/`-shm` sidecar
 files, if present) over `pos.db` in the app data directory, and relaunch.
 
-## Push to Supabase
+## Push to Neon
 
 One-way, on-demand sync: every table is pushed from the local database to a
-Supabase Postgres database, dropping and recreating each table so the
-Supabase side always ends up as an exact mirror of the local snapshot at the
+Neon Postgres database, dropping and recreating each table so the
+Neon side always ends up as an exact mirror of the local snapshot at the
 time you clicked the button. It's a reporting/backup mirror, not a live
-two-way sync — nothing ever flows back from Supabase into the app.
+two-way sync — nothing ever flows back from Neon into the app.
 
 ### One-time setup
 
-The Supabase connection is configured on disk, not in the app UI — it's a
+The Neon connection is configured on disk, not in the app UI — it's a
 live database credential, so it's kept out of both the SQLite database and
 the Configuration screen.
 
-**1. Get a connection string from Supabase**
+**1. Get a connection string from Neon**
 
-In the Supabase dashboard: **Project Settings → Database → Connection
-string**. Prefer the **Session pooler** connection string over the direct
-connection — Supabase's direct endpoint is IPv6-only on most projects, and
-the pooler works over IPv4, which is the safer default for a desktop app on
-an office network.
+In the Neon console: open the project, go to the **Connect** page, and
+copy the pooled connection string (the host ending in `-pooler`). Neon's
+pooled endpoint works well for a desktop app making occasional, short-lived
+connections like this one.
 
 Copy the URI form, e.g.:
 
 ```
-postgresql://postgres.xxxxxxxxxxxx:YOUR-PASSWORD@aws-0-us-east-1.pooler.supabase.com:5432/postgres
+postgresql://neondb_owner:YOUR-PASSWORD@ep-xxxxxxxx-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require
 ```
 
-Use the actual database password (**Project Settings → Database → Reset
-database password** if you don't have it) — not the anon or service-role API
-key. This is a direct Postgres connection, not the REST API.
+Use the actual database password shown in that connection string (reset it
+from the Neon console if you don't have it) — this is a direct Postgres
+connection, not a REST API.
 
-**2. Create `supabase.toml` in the app's data directory**
+**2. Create `neon.toml` in the app's data directory**
 
 The app never writes this file itself. Create it by hand at:
 
 | OS | Path |
 |---|---|
-| macOS | `~/Library/Application Support/app.pos.desktop/supabase.toml` |
-| Windows | `%APPDATA%\app.pos.desktop\supabase.toml` |
-| Linux | `~/.local/share/app.pos.desktop/supabase.toml` |
+| macOS | `~/Library/Application Support/app.pos.desktop/neon.toml` |
+| Windows | `%APPDATA%\app.pos.desktop\neon.toml` |
+| Linux | `~/.local/share/app.pos.desktop/neon.toml` |
 
 Contents — a single key:
 
 ```toml
-connection_string = "postgresql://postgres.xxxxxxxxxxxx:YOUR-PASSWORD@aws-0-us-east-1.pooler.supabase.com:5432/postgres"
+connection_string = "postgresql://neondb_owner:YOUR-PASSWORD@ep-xxxxxxxx-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require"
 ```
 
 If the password contains special characters (`@`, `:`, `/`, `#`, ...),
@@ -104,23 +103,23 @@ URL-encode them, or the connection string won't parse correctly.
 
 **3. Push**
 
-Configuration page → **Push to Supabase**. No setup is needed on the
-Supabase side beforehand — tables are created from the local schema on the
+Configuration page → **Push to Neon**. No setup is needed on the
+Neon side beforehand — tables are created from the local schema on the
 first push, and dropped/recreated on every push after that.
 
 ### Troubleshooting
 
 | Error | Meaning | Fix |
 |---|---|---|
-| "Supabase isn't configured..." | `supabase.toml` doesn't exist at the expected path | Create it (see above); the error message includes the exact path it looked for |
-| "The Supabase config file is invalid" | `supabase.toml` exists but isn't valid TOML, or is missing `connection_string` | Check the file's syntax and key name |
-| Generic connection failure | Usually a bad password, an unreachable host, or using the direct (IPv6) endpoint from an IPv4-only network | Re-copy the connection string from the dashboard; try the Session pooler string instead of the direct connection |
+| "Neon isn't configured..." | `neon.toml` doesn't exist at the expected path | Create it (see above); the error message includes the exact path it looked for |
+| "The Neon config file is invalid" | `neon.toml` exists but isn't valid TOML, or is missing `connection_string` | Check the file's syntax and key name |
+| Generic connection failure | Usually a bad password, an unreachable host, or a suspended/idle Neon project not yet resumed | Re-copy the connection string from the Neon console; make sure `sslmode=require` is present |
 
 ## Permissions
 
 | Action | Permission required |
 |---|---|
-| Export, Import, Push to Supabase | `data.admin` (Admin only) |
+| Export, Import, Push to Neon | `data.admin` (Admin only) |
 
 `data.admin` is separate from `config.manage` (the permission that gates the
 store-wide display toggles on the same page) — these actions are
@@ -131,7 +130,7 @@ lighter-weight toggle settings.
 
 - Import only accepts a backup exported from the exact same app version —
   there's no cross-version schema reconciliation.
-- Supabase sync is one-way (push only) and replaces the entire remote
+- Neon sync is one-way (push only) and replaces the entire remote
   snapshot each time; it isn't a live replica and doesn't support editing
-  data on the Supabase side and syncing it back.
+  data on the Neon side and syncing it back.
 - No scheduled/automatic sync — every push is a manual, on-demand action.

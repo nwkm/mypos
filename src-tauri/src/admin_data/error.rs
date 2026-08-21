@@ -20,9 +20,9 @@ pub enum AdminDataError {
     UnsupportedColumnType(String),
     #[error("import validation failed: {0}")]
     Validation(String),
-    #[error("SUPABASE_CONFIG_MISSING: expected file at {0}")]
+    #[error("NEON_CONFIG_MISSING: expected file at {0}")]
     ConfigMissing(String),
-    #[error("SUPABASE_CONFIG_INVALID: {0}")]
+    #[error("NEON_CONFIG_INVALID: {0}")]
     ConfigInvalid(String),
     #[error("confirmation phrase did not match")]
     ConfirmationMismatch,

@@ -92,20 +92,20 @@ pub fn relaunch_app(app: AppHandle) {
     app.restart();
 }
 
-/// One-way push of the full local snapshot to the Supabase Postgres
-/// database configured in `<app_data_dir>/supabase.toml`.
+/// One-way push of the full local snapshot to the Neon Postgres
+/// database configured in `<app_data_dir>/neon.toml`.
 #[tauri::command]
 #[specta::specta]
-pub async fn sync_to_supabase(
+pub async fn sync_to_neon(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<sync::SyncSummary, String> {
     require_permission(&state, DATA_ADMIN)?;
 
     let data_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    let cfg = config::load_supabase_config(&data_dir).map_err(String::from)?;
+    let cfg = config::load_neon_config(&data_dir).map_err(String::from)?;
 
-    sync::push_to_supabase(&state.db, &cfg)
+    sync::push_to_neon(&state.db, &cfg)
         .await
         .map_err(String::from)
 }

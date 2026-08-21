@@ -38,5 +38,5 @@ export const adminDataApi = {
   importAll: (zipPath: string, confirmPhrase: string) =>
     unwrap(commands.importAllData(zipPath, confirmPhrase)),
   relaunch: () => commands.relaunchApp(),
-  syncToSupabase: () => unwrap(commands.syncToSupabase()),
+  syncToNeon: () => unwrap(commands.syncToNeon()),
 };

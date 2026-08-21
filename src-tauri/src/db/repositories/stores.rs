@@ -44,7 +44,7 @@ pub async fn get_or_create_default(pool: &DbPool) -> Result<Store, sqlx::Error> 
 
 /// Updates the admin-editable store profile fields (name, timezone, address,
 /// phone, logo, receipt footer). Bumps `version` and clears `synced_at` so a
-/// later Supabase sync picks the change up.
+/// later Neon sync picks the change up.
 #[allow(clippy::too_many_arguments)]
 pub async fn update(
     pool: &DbPool,

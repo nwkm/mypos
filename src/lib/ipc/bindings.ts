@@ -786,12 +786,12 @@ async relaunchApp() : Promise<void> {
     await TAURI_INVOKE("relaunch_app");
 },
 /**
- * One-way push of the full local snapshot to the Supabase Postgres
- * database configured in `<app_data_dir>/supabase.toml`.
+ * One-way push of the full local snapshot to the Neon Postgres
+ * database configured in `<app_data_dir>/neon.toml`.
  */
-async syncToSupabase() : Promise<Result<SyncSummary, string>> {
+async syncToNeon() : Promise<Result<SyncSummary, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("sync_to_supabase") };
+    return { status: "ok", data: await TAURI_INVOKE("sync_to_neon") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };

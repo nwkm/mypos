@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+#### Neon Sync
+- **Push to Neon**: The admin "Push to Supabase" sync mirror now targets Neon Postgres instead of Supabase — same one-way, on-demand snapshot push (drop/recreate/`COPY` per table, no FK constraints), just pointed at a different Postgres provider. Config file renamed `supabase.toml` → `neon.toml`; error codes renamed `SUPABASE_CONFIG_MISSING`/`SUPABASE_CONFIG_INVALID` → `NEON_CONFIG_MISSING`/`NEON_CONFIG_INVALID`. See the README's "Configuring Neon Sync" section and `docs/data-backup-sync-guide.md`.
+
 ### Fixed
 
 #### Barcode Scanning

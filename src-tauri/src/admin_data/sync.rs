@@ -1,4 +1,4 @@
-use crate::admin_data::{config::SupabaseConfig, csvgen, error::AdminDataError, tables};
+use crate::admin_data::{config::NeonConfig, csvgen, error::AdminDataError, tables};
 use crate::db::DbPool;
 use futures_util::SinkExt;
 use serde::Serialize;
@@ -11,15 +11,15 @@ pub struct SyncSummary {
     pub rows_pushed: BTreeMap<String, usize>,
 }
 
-/// One-way, on-demand snapshot push: local SQLite -> Supabase Postgres.
+/// One-way, on-demand snapshot push: local SQLite -> Neon Postgres.
 /// Drops and recreates each mirrored table inside a single transaction
 /// (all-or-nothing), then bulk-loads rows via `COPY`. The Postgres mirror
 /// intentionally has no foreign keys — it's a reporting snapshot, not a
 /// live transactional replica, which avoids needing strict insert
 /// ordering/deferred constraints here.
-pub async fn push_to_supabase(
+pub async fn push_to_neon(
     pool: &DbPool,
-    cfg: &SupabaseConfig,
+    cfg: &NeonConfig,
 ) -> Result<SyncSummary, AdminDataError> {
     let mut pg_client = connect_postgres(&cfg.connection_string).await?;
     let pg_tx = pg_client.transaction().await?;
@@ -83,7 +83,7 @@ fn build_create_table_ddl(table: &str, columns: &[csvgen::ColumnDef]) -> String 
     format!("CREATE TABLE \"{table}\" ({column_defs});")
 }
 
-/// Supabase's direct Postgres endpoint requires TLS.
+/// Neon's Postgres endpoint requires TLS.
 async fn connect_postgres(connection_string: &str) -> Result<tokio_postgres::Client, AdminDataError> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
@@ -96,7 +96,7 @@ async fn connect_postgres(connection_string: &str) -> Result<tokio_postgres::Cli
 
     tokio::spawn(async move {
         if let Err(e) = connection.await {
-            tracing::error!("supabase sync connection error: {e}");
+            tracing::error!("neon sync connection error: {e}");
         }
     });
 

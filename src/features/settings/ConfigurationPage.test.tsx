@@ -21,7 +21,7 @@ vi.mock("./api", () => ({
     previewImport: vi.fn(),
     importAll: vi.fn(),
     relaunch: vi.fn(),
-    syncToSupabase: vi.fn(),
+    syncToNeon: vi.fn(),
   },
 }));
 

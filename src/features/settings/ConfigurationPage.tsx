@@ -14,7 +14,7 @@ import {
   useExportAllData,
   usePreviewImport,
   useImportAllData,
-  useSyncToSupabase,
+  useSyncToNeon,
   useUpdateStore,
   useSaveStoreLogo,
 } from "./hooks";
@@ -62,7 +62,7 @@ export function ConfigurationPage() {
   const exportAll = useExportAllData();
   const previewImport = usePreviewImport();
   const importAll = useImportAllData();
-  const syncToSupabase = useSyncToSupabase();
+  const syncToNeon = useSyncToNeon();
   const updateStore = useUpdateStore();
   const saveStoreLogo = useSaveStoreLogo();
   const [importZipPath, setImportZipPath] = useState<string | null>(null);
@@ -212,14 +212,14 @@ export function ConfigurationPage() {
 
   async function handleSync() {
     try {
-      const summary = await syncToSupabase.mutateAsync();
+      const summary = await syncToNeon.mutateAsync();
       const rows = Object.values(summary.rows_pushed).reduce((a: number, b) => a + (b ?? 0), 0);
       showToast(t("settings.dataAdmin.syncSuccess", { tables: summary.table_count, rows }), "success");
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      if (message.startsWith("SUPABASE_CONFIG_MISSING")) {
+      if (message.startsWith("NEON_CONFIG_MISSING")) {
         showToast(t("settings.dataAdmin.syncConfigMissing"), "error");
-      } else if (message.startsWith("SUPABASE_CONFIG_INVALID")) {
+      } else if (message.startsWith("NEON_CONFIG_INVALID")) {
         showToast(t("settings.dataAdmin.syncConfigInvalid"), "error");
       } else {
         showToast(t("settings.dataAdmin.syncFailed"), "error");
@@ -374,7 +374,7 @@ export function ConfigurationPage() {
                 </button>
                 <button
                   onClick={handleSync}
-                  disabled={syncToSupabase.isPending}
+                  disabled={syncToNeon.isPending}
                   className="rounded-lg border border-slate-200 px-4 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
                   {t("settings.dataAdmin.sync")}

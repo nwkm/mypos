@@ -68,8 +68,8 @@ export function useImportAllData() {
   });
 }
 
-export function useSyncToSupabase() {
-  return useMutation({ mutationFn: () => adminDataApi.syncToSupabase() });
+export function useSyncToNeon() {
+  return useMutation({ mutationFn: () => adminDataApi.syncToNeon() });
 }
 
 export function useUpdateStore() {

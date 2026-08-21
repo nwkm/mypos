@@ -1,9 +1,9 @@
-# Data Backup, Restore & Supabase Sync Architecture
+# Data Backup, Restore & Neon Sync Architecture
 
 This document describes the technical design behind the admin Configuration
 page's three data-management actions: full CSV/zip export, destructive
 zip-based database restore, and one-way snapshot sync to an external
-Supabase Postgres database.
+Neon Postgres database.
 
 ## Overview
 
@@ -16,7 +16,7 @@ way to mirror it into an external, queryable database. This feature adds:
 2. **Import**: a destructive, confirmation-gated restore that rebuilds the
    database from a zip of that same shape.
 3. **Sync**: an on-demand, one-way push of the full local snapshot into a
-   Supabase Postgres database over a direct `postgres://` connection.
+   Neon Postgres database over a direct `postgres://` connection.
 
 All backend logic lives in the new `src-tauri/src/admin_data/` module;
 Tauri commands live in `src-tauri/src/commands/admin_data.rs`.
@@ -39,8 +39,8 @@ having to also change access to the toggle settings.
 | `csvgen.rs` | Generic SQLite row → CSV serialization/column introspection shared by export and sync |
 | `export.rs` | Builds the export zip + `manifest.json` |
 | `import.rs` | Validates a candidate zip and performs the destructive replace |
-| `sync.rs` | Pushes the local snapshot to Supabase Postgres |
-| `config.rs` | Reads `<app_data_dir>/supabase.toml` |
+| `sync.rs` | Pushes the local snapshot to Neon Postgres |
+| `config.rs` | Reads `<app_data_dir>/neon.toml` |
 | `error.rs` | `AdminDataError`, mapped to `String` at the command boundary like every other command module |
 
 ### Table list and ordering
@@ -149,8 +149,8 @@ future itself isn't `Send`, which Tauri's async command dispatcher requires.
 
 ## Sync (`sync.rs`)
 
-`push_to_supabase` connects via `tokio_postgres` over TLS
-(`tokio-postgres-rustls` + `webpki-roots`, since Supabase's endpoints require
+`push_to_neon` connects via `tokio_postgres` over TLS
+(`tokio-postgres-rustls` + `webpki-roots`, since Neon's endpoints require
 TLS) and runs a single Postgres transaction that, per table: `DROP TABLE IF
 EXISTS ... CASCADE`, `CREATE TABLE` (DDL generated from
 `csvgen::table_columns`'s declared SQLite types — only `TEXT`/`INTEGER`
@@ -163,16 +163,16 @@ The Postgres mirror **intentionally has no foreign key constraints** — it's
 a reporting/backup snapshot, not a live transactional replica, which avoids
 needing strict cross-table insert ordering or deferred-constraint handling
 inside the sync transaction. The whole push is one transaction, so a
-mid-sync failure never leaves the Supabase side half-migrated.
+mid-sync failure never leaves the Neon side half-migrated.
 
-## Supabase Config (`config.rs`)
+## Neon Config (`config.rs`)
 
-`SupabaseConfig { connection_string: String }` is loaded from
-`<app_data_dir>/supabase.toml`, a single `connection_string = "postgres://..."`
+`NeonConfig { connection_string: String }` is loaded from
+`<app_data_dir>/neon.toml`, a single `connection_string = "postgres://..."`
 key. The app never writes this file — an admin creates it by hand, since it
 holds a live database credential and is deliberately kept out of both the UI
 and the SQLite database. Missing/malformed files return distinctly-prefixed
-errors (`SUPABASE_CONFIG_MISSING`/`SUPABASE_CONFIG_INVALID`, including the
+errors (`NEON_CONFIG_MISSING`/`NEON_CONFIG_INVALID`, including the
 exact expected path) so the frontend can show an actionable message instead
 of a generic failure — see `ConfigurationPage.tsx`'s `handleSync`, which
 pattern-matches on these prefixes.
@@ -202,7 +202,7 @@ pattern-matches on these prefixes.
   exercised manually against a dev build (`pnpm tauri dev`) with seeded
   data — see the guide's troubleshooting section for the manual backup
   rollback procedure.
-- Supabase sync depends on a real network connection and TLS handshake
-  against Supabase's endpoint, which isn't exercised by the Rust unit test
-  suite; verify it against an actual Supabase project before relying on it
+- Neon sync depends on a real network connection and TLS handshake
+  against Neon's endpoint, which isn't exercised by the Rust unit test
+  suite; verify it against an actual Neon project before relying on it
   in production.
