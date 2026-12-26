@@ -1,6 +1,7 @@
 use crate::session::require_permission;
 use crate::AppState;
 use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 use uuid::Uuid;
 
 const ALLOWED_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp"];
@@ -104,4 +105,29 @@ pub async fn save_temp_pdf(
     std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
 
     Ok(path.to_string_lossy().to_string())
+}
+
+/// Asks where to save a generated file (invoice PDF, CSV export) and writes
+/// it there. Returns `false` if the user cancelled. Tauri's webview can't
+/// handle browser-style downloads, and opening the dialog here means the
+/// frontend never chooses the path being written.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_file_as(
+    app: AppHandle,
+    filename: String,
+    bytes: Vec<u8>,
+) -> Result<bool, String> {
+    let mut dialog = app.dialog().file().set_file_name(&filename);
+    if let Some((_, ext)) = filename.rsplit_once('.') {
+        dialog = dialog.add_filter(ext.to_uppercase(), &[ext]);
+    }
+
+    let Some(dest) = dialog.blocking_save_file() else {
+        return Ok(false);
+    };
+    let path = dest.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(path, bytes).map_err(|e| e.to_string())?;
+
+    Ok(true)
 }

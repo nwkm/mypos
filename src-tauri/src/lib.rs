@@ -94,6 +94,7 @@ pub fn run() {
         commands::media::save_product_image,
         commands::media::save_store_logo,
         commands::media::save_temp_pdf,
+        commands::media::save_file_as,
         commands::settings::list_store_settings,
         commands::settings::update_store_setting,
         commands::admin_data::suggested_export_filename,

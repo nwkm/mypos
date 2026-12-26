@@ -5,6 +5,7 @@ import { formatInvoiceNumber, formatOrderNumber } from "./orderNumber";
 import { generateInvoicePdf } from "./generateInvoicePdf";
 import { loadStoreLogoForPdf } from "./loadStoreLogo";
 import { printPdf } from "../../lib/printPdf";
+import { saveFile } from "../../lib/saveFile";
 import { useT } from "../../i18n/useT";
 import type { Store } from "../../lib/ipc/bindings";
 
@@ -132,7 +133,7 @@ export function InvoiceModal({
 
   async function handleDownload() {
     const doc = await buildPdf();
-    doc.save(`Invoice-${invoiceNumber}.pdf`);
+    await saveFile(`Invoice-${invoiceNumber}.pdf`, doc.output("arraybuffer"));
   }
 
   async function handlePrint() {
