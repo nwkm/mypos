@@ -7,6 +7,7 @@ import { loadStoreLogoForPdf } from "./loadStoreLogo";
 import { printPdf } from "../../lib/printPdf";
 import { saveFile } from "../../lib/saveFile";
 import { useT } from "../../i18n/useT";
+import { statusLabel } from "./statusLabel";
 import type { Store } from "../../lib/ipc/bindings";
 
 function formatCents(cents: number): string {
@@ -21,12 +22,6 @@ function formatDateTime(ms: number): string {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-function statusLabel(status: string, t: ReturnType<typeof useT>): string {
-  if (status === "completed") return t("checkout.status.completed");
-  if (status === "voided") return t("checkout.status.voided");
-  return status.charAt(0).toUpperCase() + status.slice(1);
 }
 
 function DownloadIcon() {
