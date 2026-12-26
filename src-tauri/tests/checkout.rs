@@ -299,18 +299,20 @@ async fn down_payment_covering_full_total_creates_completed_sale() {
 }
 
 #[tokio::test]
-async fn down_payment_rejects_zero_amount() {
+async fn zero_down_payment_creates_unpaid_incomplete_sale() {
     let (pool, _dir) = test_db().await;
     let fx = seed(&pool, 1000, 0).await;
 
     let mut input = checkout_input(&fx, &uuid::Uuid::now_v7().to_string(), 1, 0);
     input.is_down_payment = true;
     input.payments = vec![];
-    let err = sale_service::checkout(&pool, input)
+    let receipt = sale_service::checkout(&pool, input)
         .await
-        .expect_err("should reject zero down payment");
+        .expect("checkout");
 
-    assert!(matches!(err, CheckoutError::InvalidDownPayment));
+    assert_eq!(receipt.sale.status, "incomplete");
+    assert!(receipt.payments.is_empty());
+    assert_eq!(receipt.change_due_cents, 0);
 }
 
 #[tokio::test]
