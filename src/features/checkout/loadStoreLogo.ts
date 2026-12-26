@@ -1,4 +1,4 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { assetUrl } from "../../lib/assetUrl";
 
 export interface PdfLogo {
   dataUrl: string;
@@ -22,7 +22,7 @@ function formatFor(logoPath: string): PdfLogo["format"] {
  * scaled (preserving aspect ratio) to fit within the invoice header band. */
 export async function loadStoreLogoForPdf(logoPath: string): Promise<PdfLogo | null> {
   try {
-    const res = await fetch(convertFileSrc(logoPath));
+    const res = await fetch(assetUrl(logoPath));
     const blob = await res.blob();
     const dataUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();

@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { assetUrl } from "../../lib/assetUrl";
 import { useDefaultStore } from "../catalog/hooks";
 import type { User } from "../../lib/ipc/bindings";
 import { useEnsureDefaultAdmin, useLogin, useLoginCandidates } from "./hooks";
@@ -56,7 +56,7 @@ export function LoginPage() {
       <div className="mx-auto flex max-w-md flex-col gap-4 p-6">
         {store?.logo_path && (
           <img
-            src={convertFileSrc(store.logo_path)}
+            src={assetUrl(store.logo_path)}
             alt={store.name}
             className="mx-auto h-16 w-16 rounded-lg object-contain"
           />

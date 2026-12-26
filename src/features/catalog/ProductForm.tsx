@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { assetUrl } from "../../lib/assetUrl";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useController, useForm, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
@@ -276,7 +276,7 @@ export function ProductForm({ storeId, productId, initialBarcode }: { storeId: s
   const existingImagePath = editDetail?.image_path ?? null;
   const imagePreviewUrl = useMemo(() => {
     if (imageFile) return URL.createObjectURL(imageFile);
-    if (existingImagePath) return convertFileSrc(existingImagePath);
+    if (existingImagePath) return assetUrl(existingImagePath);
     return null;
   }, [imageFile, existingImagePath]);
 

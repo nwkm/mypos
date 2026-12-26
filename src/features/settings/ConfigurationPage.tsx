@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { save, open } from "@tauri-apps/plugin-dialog";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { assetUrl } from "../../lib/assetUrl";
 import { useAuthStore } from "../../stores/authStore";
 import { useRequirePermission } from "../auth/useRequirePermission";
 import { usePageHeader } from "../../stores/pageHeaderStore";
@@ -94,7 +94,7 @@ export function ConfigurationPage() {
   const logoPreviewUrl = logoFile
     ? URL.createObjectURL(logoFile)
     : store?.logo_path
-      ? convertFileSrc(store.logo_path)
+      ? assetUrl(store.logo_path)
       : null;
 
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { assetUrl } from "../../lib/assetUrl";
 import type { InvoiceData } from "./invoiceData";
 import { formatInvoiceNumber, formatOrderNumber } from "./orderNumber";
 import { generateInvoicePdf } from "./generateInvoicePdf";
@@ -200,7 +200,7 @@ export function InvoiceModal({
             <div className="flex items-center gap-3">
               {store?.logo_path && (
                 <img
-                  src={convertFileSrc(store.logo_path)}
+                  src={assetUrl(store.logo_path)}
                   alt=""
                   className="h-10 w-10 rounded bg-white/10 object-contain"
                 />
