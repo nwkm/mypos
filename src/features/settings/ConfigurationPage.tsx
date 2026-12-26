@@ -47,6 +47,10 @@ const SECTIONS: { title: TKey; toggles: { key: string; label: TKey }[] }[] = [
       { key: "customers.show_email", label: "settings.toggle.customersShowEmail" },
     ],
   },
+  {
+    title: "settings.section.invoice",
+    toggles: [{ key: "invoice.show_tax_rate", label: "settings.toggle.invoiceShowTaxRate" }],
+  },
 ];
 
 export function ConfigurationPage() {

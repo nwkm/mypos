@@ -7,7 +7,9 @@ import { loadStoreLogoForPdf } from "./loadStoreLogo";
 import { printPdf } from "../../lib/printPdf";
 import { saveFile } from "../../lib/saveFile";
 import { useT } from "../../i18n/useT";
+import { useLocaleStore } from "../../stores/localeStore";
 import { statusLabel } from "./statusLabel";
+import { useStoreConfig } from "../settings/hooks";
 import type { Store } from "../../lib/ipc/bindings";
 
 function formatCents(cents: number): string {
@@ -116,14 +118,16 @@ export function InvoiceModal({
   onClose: () => void;
 }) {
   const t = useT();
-  const storeName = store?.name;
+  const { invoiceShowTaxRate } = useStoreConfig();
+  const locale = useLocaleStore((s) => s.locale);
+  const storeName = t("sidebar.appName");
   const [shareMessage, setShareMessage] = useState<string | null>(null);
   const orderNumber = formatOrderNumber(data.createdAtMillis);
   const invoiceNumber = formatInvoiceNumber(data.createdAtMillis);
 
   async function buildPdf() {
     const logo = store?.logo_path ? await loadStoreLogoForPdf(store.logo_path) : null;
-    return generateInvoicePdf(data, storeName, logo, store?.receipt_footer);
+    return generateInvoicePdf(data, locale, logo, store?.receipt_footer, invoiceShowTaxRate);
   }
 
   async function handleDownload() {
@@ -142,7 +146,7 @@ export function InvoiceModal({
   }
 
   async function handleShare() {
-    const summary = `${storeName ?? t("sidebar.appName")} — Invoice ${invoiceNumber}\nTotal: ${formatCents(
+    const summary = `${storeName} — Invoice ${invoiceNumber}\nTotal: ${formatCents(
       data.totalCents,
     )}`;
     if (navigator.share) {
@@ -202,7 +206,7 @@ export function InvoiceModal({
                 />
               )}
               <div>
-                <h2 className="text-xl font-bold">{storeName ?? t("sidebar.appName")}</h2>
+                <h2 className="text-xl font-bold">{storeName}</h2>
                 <p className="mt-1 text-sm text-blue-100">{t("checkout.invoice.pointOfSaleReceipt")}</p>
               </div>
             </div>
@@ -246,7 +250,9 @@ export function InvoiceModal({
                   <th className="py-2 pr-2 font-semibold">{t("checkout.invoice.colItem")}</th>
                   <th className="py-2 pr-2 text-right font-semibold">{t("checkout.invoice.colQty")}</th>
                   <th className="py-2 pr-2 text-right font-semibold">{t("checkout.invoice.colRate")}</th>
-                  <th className="py-2 pr-2 text-right font-semibold">{t("checkout.invoice.colTaxPct")}</th>
+                  {invoiceShowTaxRate && (
+                    <th className="py-2 pr-2 text-right font-semibold">{t("checkout.invoice.colTaxPct")}</th>
+                  )}
                   <th className="py-2 text-right font-semibold">{t("checkout.invoice.colAmount")}</th>
                 </tr>
               </thead>
@@ -264,9 +270,11 @@ export function InvoiceModal({
                       </td>
                       <td className="py-2 pr-2 text-right">{line.qty}</td>
                       <td className="py-2 pr-2 text-right">{formatCents(line.unitPriceCents)}</td>
-                      <td className="py-2 pr-2 text-right text-slate-400">
-                        {taxPct !== null && taxPct > 0 ? `${taxPct.toFixed(0)}%` : "—"}
-                      </td>
+                      {invoiceShowTaxRate && (
+                        <td className="py-2 pr-2 text-right text-slate-400">
+                          {taxPct !== null && taxPct > 0 ? `${taxPct.toFixed(0)}%` : "—"}
+                        </td>
+                      )}
                       <td className="py-2 text-right font-medium">{formatCents(line.lineTotalCents)}</td>
                     </tr>
                   );
@@ -313,7 +321,7 @@ export function InvoiceModal({
           </div>
 
           <p className="border-t border-slate-100 px-8 py-4 text-center text-xs text-slate-400">
-            {store?.receipt_footer || t("checkout.invoice.thankYou", { store: storeName ?? t("checkout.invoice.usFallback") })}
+            {store?.receipt_footer || t("checkout.invoice.thankYou", { store: storeName })}
           </p>
         </div>
       </div>

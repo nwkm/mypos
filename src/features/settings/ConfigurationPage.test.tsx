@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConfigurationPage } from "./ConfigurationPage";
 import { useAuthStore } from "../../stores/authStore";
+import { useLocaleStore } from "../../stores/localeStore";
 import type { SessionInfo, StoreSetting } from "../../lib/ipc/bindings";
 
 vi.mock("../auth/useRequirePermission", () => ({
@@ -111,6 +112,23 @@ describe("ConfigurationPage tax rate field", () => {
     fireEvent.blur(input);
     await waitFor(() =>
       expect(settingsApi.update).toHaveBeenCalledWith("store-1", "terminal.tax_rate_pct", "10"),
+    );
+  });
+});
+
+describe("ConfigurationPage invoice options", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAuthStore.setState({ session: null });
+  });
+
+  it("saves invoice.show_tax_rate when the Invoice toggle is switched off", async () => {
+    useLocaleStore.setState({ locale: "en" });
+    await renderPage([]);
+    const section = screen.getByRole("heading", { name: "Invoice" }).parentElement as HTMLElement;
+    fireEvent.click(within(section).getByRole("switch"));
+    await waitFor(() =>
+      expect(settingsApi.update).toHaveBeenCalledWith("store-1", "invoice.show_tax_rate", "false"),
     );
   });
 });

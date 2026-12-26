@@ -71,11 +71,11 @@ export function invoiceDataFromReceipt(
 
 /** Builds invoice data from a historical order lookup — line-level tax isn't
  * stored denormalized there, only the sale-level total. */
-export function invoiceDataFromOrderDetail(detail: OrderDetail, payments: Payment[]): InvoiceData {
+export function invoiceDataFromOrderDetail(detail: OrderDetail, payments: Payment[], walkInLabel: string): InvoiceData {
   return {
     createdAtMillis: detail.sale.created_at,
     status: detail.sale.status,
-    customerName: detail.customer_name ?? "Walk-in Customer",
+    customerName: detail.customer_name ?? walkInLabel,
     cashierName: detail.cashier_name,
     lines: detail.lines.map((line, i) => ({
       id: `${detail.sale.id}-${i}`,

@@ -415,7 +415,7 @@ export function OrderDetailPage() {
 
       {showInvoice && (
         <InvoiceModal
-          data={invoiceDataFromOrderDetail(detail, payments)}
+          data={invoiceDataFromOrderDetail(detail, payments, t("orders.page.walkIn"))}
           store={storeQuery.data}
           onClose={() => setShowInvoice(false)}
         />

@@ -66,7 +66,6 @@ export const checkout = defineDict({
     "checkout.invoice.unableToPrint": "មិនអាចបោះពុម្ពវិក្កយបត្របានទេ",
     "checkout.status.completed": "បានបញ្ចប់",
     "checkout.status.voided": "បានលុបចោល",
-    "checkout.invoice.usFallback": "យើងខ្ញុំ",
   },
   en: {
     "checkout.register.title": "Terminal",
@@ -133,6 +132,5 @@ export const checkout = defineDict({
     "checkout.invoice.unableToPrint": "Unable to print the invoice",
     "checkout.status.completed": "Completed",
     "checkout.status.voided": "Voided",
-    "checkout.invoice.usFallback": "us",
   },
 });
