@@ -3,7 +3,7 @@ use crate::db::time::now_millis;
 use crate::db::DbPool;
 use uuid::Uuid;
 
-/// Returns the first non-deleted store, creating a "Main Store" if none
+/// Returns the first non-deleted store, creating an "EK RAN" store if none
 /// exists yet. Stands in for the store-selection step that will arrive with
 /// device registration / multi-store auth (M5+); every catalog/sale query is
 /// already store-scoped so wiring in real store selection later is additive.
@@ -23,14 +23,14 @@ pub async fn get_or_create_default(pool: &DbPool) -> Result<Store, sqlx::Error> 
 
     sqlx::query("INSERT INTO stores (id, name, timezone, updated_at) VALUES (?, ?, 'UTC', ?)")
         .bind(&id)
-        .bind("Main Store")
+        .bind("EK RAN")
         .bind(updated_at)
         .execute(pool)
         .await?;
 
     Ok(Store {
         id,
-        name: "Main Store".to_string(),
+        name: "EK RAN".to_string(),
         timezone: "UTC".to_string(),
         address: None,
         phone: None,

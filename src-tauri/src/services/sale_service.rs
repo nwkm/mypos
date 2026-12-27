@@ -30,7 +30,7 @@ pub struct CheckoutInput {
     pub lines: Vec<CartLine>,
     pub payments: Vec<PaymentInput>,
     /// When true, `payments` is treated as a down payment rather than full
-    /// tender: any amount from 1 cent up to the total is accepted (instead
+    /// tender: any amount from zero up to the total is accepted (instead
     /// of requiring the total to be covered), and the sale is recorded as
     /// 'incomplete' unless the down payment happens to cover the total.
     pub is_down_payment: bool,
@@ -52,7 +52,7 @@ pub enum CheckoutError {
     VariantNotFound(String),
     #[error(transparent)]
     Tender(#[from] TenderError),
-    #[error("down payment must be greater than zero")]
+    #[error("down payment cannot be negative")]
     InvalidDownPayment,
     #[error("down payment of {tendered} cannot exceed the total of {total}")]
     DownPaymentExceedsTotal { tendered: Money, total: Money },
@@ -189,7 +189,7 @@ pub async fn checkout(pool: &DbPool, input: CheckoutInput) -> Result<SaleReceipt
 
     let (status, change_due) = if input.is_down_payment {
         let tendered_cents: i64 = input.payments.iter().map(|p| p.amount_cents).sum();
-        if tendered_cents <= 0 {
+        if tendered_cents < 0 {
             return Err(CheckoutError::InvalidDownPayment);
         }
         if tendered_cents > total.as_cents() {

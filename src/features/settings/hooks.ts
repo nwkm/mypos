@@ -28,6 +28,7 @@ export interface StoreConfig {
   terminalShowShiftTime: boolean;
   customersShowLoyalty: boolean;
   customersShowEmail: boolean;
+  invoiceShowTaxRate: boolean;
 }
 
 /** Absence of a key means "shown" — existing stores behave exactly as
@@ -50,6 +51,7 @@ export function useStoreConfig(): StoreConfig {
     terminalShowShiftTime: shown("terminal.show_shift_time"),
     customersShowLoyalty: shown("customers.show_loyalty"),
     customersShowEmail: shown("customers.show_email"),
+    invoiceShowTaxRate: shown("invoice.show_tax_rate"),
   };
 }
 

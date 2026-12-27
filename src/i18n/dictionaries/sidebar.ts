@@ -2,7 +2,7 @@ import { defineDict } from "../defineDict";
 
 export const sidebar = defineDict({
   km: {
-    "sidebar.appName": "ប្រព័ន្ធលក់",
+    "sidebar.appName": "ឯក រ៉ាន់",
     "sidebar.collapse": "បង្រួម",
     "sidebar.expand": "ពង្រីកម៉ឺនុយ",
     "sidebar.expandTitle": "ពង្រីកម៉ឺនុយ",
@@ -11,7 +11,7 @@ export const sidebar = defineDict({
     "sidebar.langEnglish": "English",
   },
   en: {
-    "sidebar.appName": "POS System",
+    "sidebar.appName": "EK RAN",
     "sidebar.collapse": "Collapse",
     "sidebar.expand": "Expand sidebar",
     "sidebar.expandTitle": "Expand sidebar",

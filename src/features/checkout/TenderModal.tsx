@@ -34,7 +34,14 @@ export function TenderModal({
   const isSufficient = tenderedCents >= totalCents;
 
   const downPaymentCents = Math.round((Number(downPaymentDollars) || 0) * 100);
-  const isDownPaymentValid = downPaymentCents > 0 && downPaymentCents <= totalCents;
+  // An explicit 0 records an unpaid order; a blank field doesn't count.
+  const isDownPaymentValid =
+    downPaymentDollars.trim() !== "" && downPaymentCents >= 0 && downPaymentCents <= totalCents;
+  const isUnpaid =
+    totalCents > 0 &&
+    (mode === "full"
+      ? cashDollars.trim() !== "" && cashCents === 0 && cardCents === 0
+      : isDownPaymentValid && downPaymentCents === 0);
 
   function handleModeChange(next: "full" | "down_payment") {
     setMode(next);
@@ -42,6 +49,10 @@ export function TenderModal({
   }
 
   function handleConfirm() {
+    if (isUnpaid) {
+      onConfirm([], true);
+      return;
+    }
     if (mode === "down_payment") {
       onConfirm([{ method: "cash", amount_cents: downPaymentCents }], true);
       return;
@@ -121,7 +132,7 @@ export function TenderModal({
               <input
                 type="number"
                 step="0.01"
-                min="0.01"
+                min="0"
                 max={(totalCents / 100).toFixed(2)}
                 value={downPaymentDollars}
                 onChange={(e) => setDownPaymentDollars(e.target.value)}
@@ -132,6 +143,8 @@ export function TenderModal({
             <p className="text-sm text-slate-500">{t("checkout.tender.downPaymentHint")}</p>
           </div>
         )}
+
+        {isUnpaid && <p className="mt-2 text-sm text-amber-700">{t("checkout.tender.unpaidHint")}</p>}
 
         {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
 
@@ -145,7 +158,7 @@ export function TenderModal({
           </button>
           <button
             onClick={handleConfirm}
-            disabled={(mode === "full" ? !isSufficient : !isDownPaymentValid) || submitting}
+            disabled={(mode === "full" ? !isSufficient && !isUnpaid : !isDownPaymentValid) || submitting}
             className="flex-1 rounded bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-500 disabled:opacity-50"
           >
             {submitting ? t("checkout.tender.charging") : t("checkout.tender.confirm")}

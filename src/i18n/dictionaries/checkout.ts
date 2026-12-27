@@ -27,6 +27,7 @@ export const checkout = defineDict({
     "checkout.tender.fullPayment": "ទូទាត់ពេញ",
     "checkout.tender.downPayment": "ប្រាក់កក់",
     "checkout.tender.downPaymentHint": "អាចកែចំនួនទឹកប្រាក់ឱ្យតិចជាងសរុប។ ចំនួនប្រាក់នៅសល់អាចទូទាត់នៅពេលក្រោយ។",
+    "checkout.tender.unpaidHint": "មិនទាន់បានទទួលប្រាក់ទេ។ ការបញ្ជាទិញនេះនឹងត្រូវរក្សាទុកជា មិនទាន់បង់ចប់។",
     "checkout.saleComplete.title": "ការលក់បានជោគជ័យ",
     "checkout.saleComplete.order": "លេខបញ្ជាទិញ {number}",
     "checkout.saleComplete.total": "សរុប៖ {amount}",
@@ -65,7 +66,6 @@ export const checkout = defineDict({
     "checkout.invoice.unableToPrint": "មិនអាចបោះពុម្ពវិក្កយបត្របានទេ",
     "checkout.status.completed": "បានបញ្ចប់",
     "checkout.status.voided": "បានលុបចោល",
-    "checkout.invoice.usFallback": "យើងខ្ញុំ",
   },
   en: {
     "checkout.register.title": "Terminal",
@@ -93,6 +93,7 @@ export const checkout = defineDict({
     "checkout.tender.fullPayment": "Full Payment",
     "checkout.tender.downPayment": "Down Payment",
     "checkout.tender.downPaymentHint": "Edit the amount to less than the total. The remaining balance can be paid later.",
+    "checkout.tender.unpaidHint": "No money collected. This order will be saved as Incomplete.",
     "checkout.saleComplete.title": "Sale Complete",
     "checkout.saleComplete.order": "Order {number}",
     "checkout.saleComplete.total": "Total: {amount}",
@@ -131,6 +132,5 @@ export const checkout = defineDict({
     "checkout.invoice.unableToPrint": "Unable to print the invoice",
     "checkout.status.completed": "Completed",
     "checkout.status.voided": "Voided",
-    "checkout.invoice.usFallback": "us",
   },
 });

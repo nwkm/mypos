@@ -698,6 +698,20 @@ async saveTempPdf(filename: string, bytes: number[]) : Promise<Result<string, st
 }
 },
 /**
+ * Asks where to save a generated file (invoice PDF, CSV export) and writes
+ * it there. Returns `false` if the user cancelled. Tauri's webview can't
+ * handle browser-style downloads, and opening the dialog here means the
+ * frontend never chooses the path being written.
+ */
+async saveFileAs(filename: string, bytes: number[]) : Promise<Result<boolean, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_file_as", { filename, bytes }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Every role needs to know which fields/columns are hidden, not just
  * admins — reading config is open to any logged-in session.
  */
